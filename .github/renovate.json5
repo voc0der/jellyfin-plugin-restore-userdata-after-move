@@ -72,5 +72,12 @@
       // plugin moves to a newer server's API when that's chosen, not when it's released.
       dependencyDashboardApproval: true,
     },
+    {
+      // EF Core's major follows .NET's: 11.x restores only for net11.0. The server picks
+      // both, so a new EF major lands by hand in the Jellyfin bump that retargets.
+      matchPackageNames: ['Microsoft.EntityFrameworkCore.Sqlite'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
   ],
 }
