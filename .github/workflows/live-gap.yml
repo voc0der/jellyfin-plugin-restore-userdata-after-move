@@ -61,7 +61,7 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: 10.0.x
+        dotnet-version: 11.0.x
 
     # Everything else gap.sh needs is already on the image -- jq, sqlite3, curl,
     # tar, unzip, zip, python3 -- and ffmpeg is not. It is not optional here:
