@@ -21,7 +21,7 @@
        version of the provider would be verifying the wrong thing. -->
   <PropertyGroup>
     <JellyfinPackageVersion>12.4.0</JellyfinPackageVersion>
-    <EntityFrameworkVersion>10.0.14</EntityFrameworkVersion>
+    <EntityFrameworkVersion>10.0.15</EntityFrameworkVersion>
   </PropertyGroup>
 
   <ItemGroup>
