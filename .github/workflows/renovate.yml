@@ -12,7 +12,6 @@ on:
     # Every workflow that runs on pull requests, since Renovate merges only once all of them
     # pass. Lint fails if one is missing here, or if a name here matches no workflow.
     workflows:
-      - Audit the plugin catalogues
       - Build and Release
       - CodeQL
       - Lint
