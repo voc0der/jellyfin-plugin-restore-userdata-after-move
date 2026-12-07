@@ -1103,16 +1103,20 @@ Correcting the checksum would have published that mismatch rather than repaired
 it, so the entry was withdrawn instead: a catalogue may omit a version, and must
 not misdescribe one.
 
-`scripts/audit-catalogue.sh` closes the gap that let it sit there.  For every
-retained entry in both catalogues it fetches the URL the catalogue publishes and
+The catalogue audit closes the gap that let it sit there.  It began here and now
+runs from voc0der/jellyfin-plugins (`scripts/audit-catalogue.sh` there) over
+every plugin's catalogues.  For every retained entry in both of this plugin's
+catalogues it fetches the URL the catalogue publishes and
 checks the advertised MD5 against the bytes served, the archive's shape, the
 packaged `meta.json` version and ABI, and the assembly's own embedded source
 revision against the commit its release tag names.  A tag one commit ahead of
 its build is accepted when the only difference is the catalogues themselves,
 which is the shape of every release made before the workflow began pinning
-`--target`.  It runs weekly and on any change to a catalogue, because the damage
-it looks for — a replaced asset, a deleted release, a retagged commit — arrives
-without anybody committing anything.
+`--target`.  It runs weekly, because the damage it looks for — a replaced asset,
+a deleted release, a retagged commit — arrives without anybody committing
+anything.  A hand edit to a catalogue here is no longer audited before it
+merges, only by the next weekly run; the release workflow, which writes every
+new entry, still proves its own asset first.
 
 The provenance check is the one that goes quiet on its own, and quiet is the
 failure mode this whole script exists to remove.  Several published builds were
