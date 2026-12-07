@@ -1299,8 +1299,8 @@ Two details of that arrangement are deliberate:
   slowest one.  There is one line today, 12.0; the matrix stays so that adding
   the next release is a one-word change.
 - **No concurrency group.**  A group's *pending* slot is where runs get dropped —
-  the hazard the release workflow carries `check-release-concurrency.py` to keep
-  out.  These jobs share nothing, each getting its own machine, port and
+  the hazard the shared workflow check (`plugin-ci/check-workflows.py` in
+  voc0der/jellyfin-plugins, run by Lint) keeps out of the release workflow.  These jobs share nothing, each getting its own machine, port and
   directory, so a group would protect nothing here and could silently skip a
   commit's live proof.
 
