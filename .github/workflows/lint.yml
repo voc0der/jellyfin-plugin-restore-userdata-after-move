@@ -1,58 +1,36 @@
 name: Lint
 
+# The checks every plugin in voc0der/jellyfin-plugins shares: the workflows keep their
+# promises to each other, the plugin GUID is one GUID everywhere and nobody else's, the C#
+# builds, is formatted and passes its tests, and the page scripts parse.
+# https://github.com/voc0der/jellyfin-plugins/blob/main/plugin-ci/README.md
+
 on:
   pull_request:
     branches: [ main ]
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   lint:
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: 11.0.x
-
-    - name: Restore dependencies
-      run: dotnet restore
-
-    - name: Check whitespace formatting
-      run: dotnet format whitespace --verify-no-changes --verbosity minimal
-
-    - name: Check C# style formatting
-      run: dotnet format style --verify-no-changes --severity warn --verbosity minimal
-
-    - name: Run tests
-      run: dotnet test tests/Jellyfin.Plugin.UserDataRestore.Core.Tests/ --verbosity minimal
-
-    # The adapter half. These construct real Jellyfin entities and assert what
-    # this plugin asks the server for and what it does with the answer — the
-    # layer the core tests have to assume is correct.
-    - name: Run the Jellyfin adapter tests
-      run: dotnet test tests/Jellyfin.Plugin.UserDataRestore.Jellyfin.Tests/ --verbosity minimal
-
-    # The reader's queries against the host's own JellyfinDbContext and the
-    # Entity Framework provider the server ships, since an untranslatable query
-    # is a runtime failure nothing else here would see.
-    - name: Run the database tests
-      run: dotnet test tests/Jellyfin.Plugin.UserDataRestore.Database.Tests/ --verbosity minimal
-
-    # The release workflow's one-release-per-labelled-merge invariant is three settings
-    # deep and every one of them fails silently: a dropped pending run leaves no
-    # release to notice the absence of. Assert them here rather than trust a
-    # comment nobody reads while editing the file it sits in.
-    - name: Check the release workflow still queues every commit
-      run: python3 .github/workflows/check-release-concurrency.py
-
-    # Same shape of silence, one workflow over. The live proof runs one job per
-    # server line, so the list of lines exists in the harness and again in the
-    # matrix, and a line added to only the first is never run by anything —
-    # while every check stays green and the summary still reports a passing live
-    # proof.
-    - name: Check the live proof still covers every server line
-      run: python3 .github/workflows/check-live-matrix.py
+    uses: voc0der/jellyfin-plugins/.github/workflows/plugin-lint.yml@feat/ci-shared-plugin-workflows
+    with:
+      guid-files: |
+        src/Jellyfin.Plugin.UserDataRestore/Plugin.cs
+        src/Jellyfin.Plugin.UserDataRestore/Configuration/configPage.html
+      manifests: |
+        manifest-jellyfin-12.json
+        manifest.json
+      test-projects: |
+        tests/Jellyfin.Plugin.UserDataRestore.Core.Tests/Jellyfin.Plugin.UserDataRestore.Core.Tests.csproj
+        tests/Jellyfin.Plugin.UserDataRestore.Jellyfin.Tests/Jellyfin.Plugin.UserDataRestore.Jellyfin.Tests.csproj
+        tests/Jellyfin.Plugin.UserDataRestore.Database.Tests/Jellyfin.Plugin.UserDataRestore.Database.Tests.csproj
+      page-scripts: src/Jellyfin.Plugin.UserDataRestore/Configuration/configPage.html
+      extra-checks: |
+        # The live proof runs one job per server line, so the list of lines exists in the
+        # harness and again in its matrix, and a line added to only the first is never run
+        # by anything while every check stays green.
+        python3 .github/workflows/check-live-matrix.py

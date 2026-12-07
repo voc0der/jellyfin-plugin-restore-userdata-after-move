@@ -81,13 +81,16 @@ Run lint checks locally before opening a PR:
 ```bash
 dotnet format whitespace --verify-no-changes
 dotnet format style --verify-no-changes --severity warn
-python3 .github/workflows/check-release-concurrency.py
+python3 ../jellyfin-plugins/plugin-ci/check-workflows.py
 python3 .github/workflows/check-live-matrix.py
 ```
 
 The last two guard invariants that fail silently rather than loudly: that every
-labelled merge still gets its own release, and that CI's live proof still covers every
-server line the harness supports.
+labelled merge still gets its own release, among the other promises the workflows make
+each other, and that CI's live proof still covers every server line the harness supports.
+The first is the shared check from
+[voc0der/jellyfin-plugins](https://github.com/voc0der/jellyfin-plugins/tree/main/plugin-ci),
+checked out beside this repository; Lint runs both.
 
 ## Before changing behaviour
 
@@ -143,6 +146,24 @@ Three properties are load-bearing and worth stating plainly:
 - Test against a running Jellyfin instance before submitting
 - Describe what your PR changes and why
 - Merging to `main` does not publish anything by itself. Add the `release` label before merging to cut a new tag and release; unlabelled changes go out with the next labelled merge
+
+## CI
+
+The workflows in `.github/workflows` call the shared plugin workflows in
+[voc0der/jellyfin-plugins](https://github.com/voc0der/jellyfin-plugins/blob/main/plugin-ci/README.md),
+which build, test, scan and release every plugin in the catalogue the same way. This repository
+supplies their inputs, and `build.sh`, which runs the tests, builds the plugin and packages the
+installable archive into `artifacts/`:
+
+```bash
+./build.sh                  # versioned as the project file says
+VERSION=1.0.0.1 ./build.sh  # what a release does
+```
+
+Every pull request's **Build and Release** run keeps a develop build as an artifact, versioned
+`0.0.0.<pull request>` so it can never outrank a release, for trying it on a server before it
+merges. `<JellyfinTargetAbi>` is the Jellyfin ABI the archive and the catalogue declare; revisit
+it whenever the Jellyfin packages move.
 
 ## LLM Disclosure
 

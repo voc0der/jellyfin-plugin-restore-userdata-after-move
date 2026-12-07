@@ -1,5 +1,12 @@
 name: Build and Release
 
+# Builds, tests and packages every pull request and push, and releases a merge labelled
+# `release`, with the workflow every plugin in voc0der/jellyfin-plugins shares:
+# https://github.com/voc0der/jellyfin-plugins/blob/main/plugin-ci/README.md
+#
+# Pull requests get a develop build, versioned 0.0.0.<pull request> so it can never outrank
+# a release, kept as the run's artifact for installing by hand.
+
 on:
   push:
     branches: [ main ]
@@ -7,303 +14,28 @@ on:
     branches: [ main ]
 
 permissions:
-  contents: write
+  contents: write  # the release, and the catalogue commit; the build itself is read-only
   pull-requests: read  # the release label is read off the merged pull request
 
-# One release at a time. Two pushes landing together each derive their version
-# from the same latest tag, and `gh release create` tags whatever main points at
-# when it runs rather than the commit that was built - which shipped a 1.0.0.4
-# whose archives predated the tag they were attached to. Queued, not cancelled:
-# every labelled merge still gets its own release.
-#
-# All three keys are load-bearing. `cancel-in-progress: false` protects only the
-# run that is *executing*; the pending slot defaults to `queue: single`, which
-# cancels the waiting run to make room for a newer one. Under three quick merges
-# that silently drops the middle merge's release - not the workflow's stated
-# invariant, and invisible afterwards, because the run that vanished is the one
-# nobody goes looking for. `queue: max` holds up to 100 pending runs instead.
+# One release at a time, and every one of them. Two pushes landing together would each
+# derive their version from the same latest tag, so runs queue rather than overlap, and none
+# is cancelled: cancel-in-progress protects only the running run, and the pending slot
+# defaults to queue: single, which cancels the waiting run to make room for a newer one and
+# silently drops the middle merge's release. Lint fails if any of the three changes.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
   queue: max
 
 jobs:
-  build-and-release:
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v7
-      with:
-        fetch-depth: 0  # Fetch all history for changelog generation
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: 11.0.x
-
-    - name: Restore dependencies
-      run: dotnet restore
-
-    - name: Build
-      run: dotnet build --configuration Release --no-restore
-
-    # Landing on main does not release by itself: only a merged pull request that
-    # carries the `release` label does. Anything else - an unlabelled merge, a
-    # direct push - is built above and stops here, and its changes go out with the
-    # next labelled merge.
-    - name: Check for the release label
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-      id: gate
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        # The pull request whose merge produced this commit. GitHub can take a
-        # moment to associate a fresh merge commit with its pull request, so an
-        # empty answer is retried before it is believed.
-        pr=""
-        for delay in 0 5 10 20; do
-          sleep "$delay"
-          pr=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" \
-            --jq 'map(select(.merge_commit_sha == "${{ github.sha }}")) | first // empty')
-          if [ -n "$pr" ]; then
-            break
-          fi
-        done
-
-        if [ -z "$pr" ]; then
-          echo "No merged pull request produced ${{ github.sha }}; not releasing."
-          echo "release=false" >> "$GITHUB_OUTPUT"
-        elif jq -e 'any(.labels[]; .name == "release")' <<< "$pr" > /dev/null; then
-          echo "#$(jq -r .number <<< "$pr") is labelled release; releasing."
-          echo "release=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "#$(jq -r .number <<< "$pr") is not labelled release; not releasing."
-          echo "release=false" >> "$GITHUB_OUTPUT"
-        fi
-
-    - name: Generate version and changelog
-      if: steps.gate.outputs.release == 'true'
-      id: version
-      run: |
-        # Get the latest tag, or use 1.0.0.0 if none exists
-        LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "1.0.0.0")
-        echo "Latest tag: $LATEST_TAG"
-
-        # Extract version numbers (4-part semantic versioning)
-        IFS='.' read -ra VERSION_PARTS <<< "$LATEST_TAG"
-        MAJOR=${VERSION_PARTS[0]:-1}
-        MINOR=${VERSION_PARTS[1]:-0}
-        BUILD=${VERSION_PARTS[2]:-0}
-        REVISION=${VERSION_PARTS[3]:-0}
-
-        # Increment revision for each commit
-        REVISION=$((REVISION + 1))
-        NEW_VERSION="${MAJOR}.${MINOR}.${BUILD}.${REVISION}"
-
-        echo "New version: $NEW_VERSION"
-        echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
-
-        # Generate changelog from commits since last tag
-        echo "## What's Changed" > CHANGELOG.md
-        echo "" >> CHANGELOG.md
-
-        if [ "$LATEST_TAG" != "1.0.0.0" ] || git rev-parse "$LATEST_TAG" >/dev/null 2>&1; then
-          git log ${LATEST_TAG}..HEAD --pretty=format:"- %s (%h)" --no-merges >> CHANGELOG.md
-        else
-          git log --pretty=format:"- %s (%h)" --no-merges >> CHANGELOG.md
-        fi
-
-        echo "" >> CHANGELOG.md
-        echo "" >> CHANGELOG.md
-        echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${LATEST_TAG}...${NEW_VERSION}" >> CHANGELOG.md
-
-        cat CHANGELOG.md
-
-    # build.sh runs the tests, builds the plugin, and refuses to package if a
-    # host assembly leaked into the archive or meta.json disagrees with the
-    # target version or ABI.
-    - name: Build and package
-      if: steps.gate.outputs.release == 'true'
-      run: VERSION="${{ steps.version.outputs.version }}" ./build.sh
-
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v7
-      with:
-        name: Jellyfin.Plugin.UserDataRestore
-        path: artifacts/*.zip
-        if-no-files-found: ignore
-
-    # The release is created before either catalogue is touched, and that ordering
-    # is load-bearing. The manifest *is* the plugin catalogue — it is served straight
-    # off main — so a manifest commit that lands before a failed `gh release create`
-    # advertises a version whose download URL 404s and whose checksum matches
-    # nothing. That is not hypothetical: on run 31747724320 the release failed on an
-    # already-existing tag and left 1.0.0.8 published against an archive that was
-    # never uploaded. Failing here instead leaves the catalogue exactly as it was.
-    - name: Create Release
-      if: steps.gate.outputs.release == 'true'
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        VERSION="${{ steps.version.outputs.version }}"
-
-        REPO="${{ github.repository }}"
-        RAW="https://raw.githubusercontent.com/${REPO}/main"
-
-        {
-          cat CHANGELOG.md
-          echo ""
-          echo "## Installing"
-          echo ""
-          echo "Requires Jellyfin 12.0.0. Add \`${RAW}/manifest-jellyfin-12.json\` under"
-          echo "Dashboard → Plugins → Repositories, or install"
-          echo "\`RestoreUserDataAfterMove_${VERSION}_jellyfin-12.0.0.zip\` by hand."
-        } > RELEASE_NOTES.md
-
-        # --target pins the tag to the commit these artifacts were built from.
-        # Without it the tag lands on main's current tip, which is not the same
-        # thing once a second merge is in flight.
-        gh release create "$VERSION" \
-          --title "Release $VERSION" \
-          --notes-file RELEASE_NOTES.md \
-          --target "${{ github.sha }}" \
-          artifacts/*.zip
-
-    # A created release is not the same as a complete one: a partial or dropped
-    # asset upload does not fail `gh release create`. The catalogue is about to
-    # promise a byte-exact checksum for one of these URLs, so fetch them back and
-    # prove the promise before making it.
-    - name: Verify the published archives
-      if: steps.gate.outputs.release == 'true'
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        VERSION="${{ steps.version.outputs.version }}"
-        rm -rf published && mkdir -p published
-        gh release download "$VERSION" --dir published --clobber
-
-        for local in artifacts/*.zip; do
-          name=$(basename "$local")
-          if [ ! -f "published/${name}" ]; then
-            echo "::error::${name} is missing from release ${VERSION}"
-            exit 1
-          fi
-          if ! cmp -s "$local" "published/${name}"; then
-            echo "::error::${name} on release ${VERSION} differs from the archive that was built"
-            exit 1
-          fi
-          echo "verified ${name}"
-        done
-
-    # Two catalogues, one build. manifest-jellyfin-12.json is the one README.md
-    # points at and the one the centralized repository reads. manifest.json was
-    # the 10.11.11 catalogue until 1.0.0.28 and still carries those entries.
-    # Jellyfin's targetAbi is a *minimum* (DESIGN §17.3), so a 10.11 server
-    # ignores the 12.0 entries added here and keeps offering its last build,
-    # while a server upgraded to 12.0 that still points at manifest.json is
-    # offered the 12.0 build as the newest version instead of being left on a
-    # 10.11 build the version gate refuses.
-    - name: Update the plugin catalogues
-      if: steps.gate.outputs.release == 'true'
-      run: |
-        VERSION="${{ steps.version.outputs.version }}"
-        TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-        REPO="${{ github.repository }}"
-
-        # Copied, not duplicated. Two catalogues describing the same plugin GUID
-        # differently is a bug waiting for somebody to edit one of them.
-        SHARED=$(jq -c '.[0] | {guid, name, overview, description, category, owner}' manifest-jellyfin-12.json)
-
-        publish() {
-          manifest="$1"
-          zip_name="RestoreUserDataAfterMove_${VERSION}_$2.zip"
-
-          # Both taken from the archive as the release serves it, not from the
-          # local build output: the catalogue's checksum then describes the exact
-          # bytes behind the URL it publishes, and the ABI cannot disagree with
-          # what the plugin itself declares.
-          checksum=$(md5sum "published/${zip_name}" | awk '{print $1}')
-          abi=$(unzip -p "published/${zip_name}" '*/meta.json' | jq -r .targetAbi)
-          echo "${manifest}: ${zip_name}, targetAbi ${abi}, md5 ${checksum}"
-
-          jq --argjson shared "$SHARED" \
-             --arg version "$VERSION" \
-             --rawfile changelog CHANGELOG.md \
-             --arg checksum "$checksum" \
-             --arg timestamp "$TIMESTAMP" \
-             --arg abi "$abi" \
-             --arg url "https://github.com/${REPO}/releases/download/${VERSION}/${zip_name}" \
-             '[$shared + {
-               "versions": ([{
-                 "version": $version,
-                 "changelog": $changelog,
-                 "targetAbi": $abi,
-                 "sourceUrl": $url,
-                 "checksum": $checksum,
-                 "timestamp": $timestamp
-               }] + .[0].versions)
-             }]' "$manifest" > manifest.tmp && mv manifest.tmp "$manifest"
-
-          # Only advertise an icon once one exists, rather than publishing a URL
-          # that 404s in the plugin catalogue.
-          if [ -f icon.png ]; then
-            jq --arg imageUrl "https://raw.githubusercontent.com/${REPO}/main/icon.png" \
-               '.[0].imageUrl = $imageUrl' "$manifest" > manifest.tmp && mv manifest.tmp "$manifest"
-          else
-            echo "No icon.png in the repository root; leaving imageUrl unset."
-            jq 'del(.[0].imageUrl)' "$manifest" > manifest.tmp && mv manifest.tmp "$manifest"
-          fi
-        }
-
-        publish manifest-jellyfin-12.json jellyfin-12.0.0
-        publish manifest.json             jellyfin-12.0.0
-
-        # A 12.0 server offered a 10.11 archive as the newest version is the
-        # failure to prevent, so assert what each catalogue now leads with
-        # rather than assume the calls above ran the way they read.
-        for pair in "manifest-jellyfin-12.json:12.0.0.0" "manifest.json:12.0.0.0"; do
-          file="${pair%%:*}"
-          want="${pair##*:}"
-          got=$(jq -r '.[0].versions[0].targetAbi' "$file")
-          if [ "$got" != "$want" ]; then
-            echo "::error::${file} now advertises targetAbi ${got}, expected ${want}"
-            exit 1
-          fi
-        done
-
-    # Pushed with GITHUB_TOKEN, which does not retrigger workflows, so this
-    # commit cannot start another release run.
-    - name: Commit updated manifest
-      if: steps.gate.outputs.release == 'true'
-      run: |
-        git config user.name "voc0der"
-        git config user.email "contact@netspace.in"
-        git add manifest.json manifest-jellyfin-12.json
-        # Conventional subject, same as every hand-written commit: CONTRIBUTING
-        # sets one naming rule and a bot is not exempt from it.
-        git commit -m "chore(release): update the plugin catalogues for version ${{ steps.version.outputs.version }}" || echo "No changes to commit"
-
-        # A swallowed push failure is how 1.0.0.4 ended up released but absent
-        # from the catalogue. Rebase onto whatever landed meanwhile and retry;
-        # if it still will not go, fail the job rather than report success.
-        for attempt in 1 2 3; do
-          if git push; then
-            exit 0
-          fi
-          echo "push rejected (attempt $attempt), rebasing onto origin/main"
-          git fetch origin main
-          git rebase origin/main || exit 1
-        done
-
-        echo "::error::Could not push the manifest update after 3 attempts"
-        exit 1
-
-    - name: Rebuild centralized plugin repository
-      if: steps.gate.outputs.release == 'true'
-      env:
-        GH_TOKEN: ${{ secrets.PLUGIN_REPO_TOKEN }}
-      run: |
-        gh api \
-          --method POST \
-          repos/voc0der/jellyfin-plugins/dispatches \
-          -f event_type='plugin-updated'
+  release:
+    uses: voc0der/jellyfin-plugins/.github/workflows/plugin-release.yml@feat/ci-shared-plugin-workflows
+    with:
+      guid-files: |
+        src/Jellyfin.Plugin.UserDataRestore/Plugin.cs
+        src/Jellyfin.Plugin.UserDataRestore/Configuration/configPage.html
+      manifests: |
+        manifest-jellyfin-12.json
+        manifest.json
+    secrets:
+      plugin-repo-token: ${{ secrets.PLUGIN_REPO_TOKEN }}
