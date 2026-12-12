@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scopes this suite's coverage report to the plugin assembly, which is the adapter this suite exists for; the core it calls into is the core suite's to measure.
+     Off unless asked for: `dotnet test` reads this file for every run, and a
+     listed collector would otherwise run on each one. Asking for "XPlat Code Coverage"
+     on the command line, as Lint does, turns it on with this configuration. -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage" enabled="false">
+        <Configuration>
+          <Include>[Jellyfin.Plugin.UserDataRestore]*</Include>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

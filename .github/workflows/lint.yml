@@ -28,6 +28,7 @@ jobs:
         tests/Jellyfin.Plugin.UserDataRestore.Core.Tests/Jellyfin.Plugin.UserDataRestore.Core.Tests.csproj
         tests/Jellyfin.Plugin.UserDataRestore.Jellyfin.Tests/Jellyfin.Plugin.UserDataRestore.Jellyfin.Tests.csproj
         tests/Jellyfin.Plugin.UserDataRestore.Database.Tests/Jellyfin.Plugin.UserDataRestore.Database.Tests.csproj
+      coverage-minimum: 95
       page-scripts: src/Jellyfin.Plugin.UserDataRestore/Configuration/configPage.html
       extra-checks: |
         # The live proof runs one job per server line, so the list of lines exists in the

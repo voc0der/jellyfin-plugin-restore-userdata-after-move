@@ -15,7 +15,7 @@
     <img src="https://img.shields.io/badge/jellyfin-12.4%2B-AA5CC3?style=flat-square&logo=jellyfin" alt="Jellyfin Version" />
   </a>
   <a href="https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/tree/main/tests">
-    <img src="https://img.shields.io/badge/coverage-94%25-brightgreen?style=flat-square&logo=dotnet" alt="Coverage" />
+    <img src="https://img.shields.io/badge/coverage-97%25-brightgreen?style=flat-square&logo=dotnet" alt="Coverage" />
   </a>
   <a href="https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/actions/workflows/codeql.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/voc0der/jellyfin-plugin-restore-userdata-after-move/codeql.yml?branch=main&label=codeql&style=flat-square&logo=githubactions" alt="CodeQL" />

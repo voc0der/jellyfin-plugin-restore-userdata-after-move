@@ -5,6 +5,7 @@ using Jellyfin.Plugin.UserDataRestore.Core.Planning;
 using Jellyfin.Plugin.UserDataRestore.Jellyfin;
 using Jellyfin.Plugin.UserDataRestore.Tests.Fixtures;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
@@ -32,11 +33,13 @@ internal sealed class WriteHarness : IDisposable
 {
     private readonly UserDataDatabase _database;
     private readonly FakeLibrary _library;
+    private readonly Guid _libraryId;
 
     private WriteHarness(FakeLibrary library, BaseItem item, Guid selectedLibraryId)
     {
         _database = UserDataDatabase.Create();
         _library = library;
+        _libraryId = selectedLibraryId;
         Item = item;
 
         User = new User("gap", "Default", "Default") { Id = UserId };
@@ -90,6 +93,10 @@ internal sealed class WriteHarness : IDisposable
     }
 
     public ILibraryManager LibraryManager => _library.Manager;
+
+    /// <summary>Adds another movie to the same library, as a scan or refresh would.</summary>
+    public Movie AddMovie(string name, Dictionary<string, string> providerIds) =>
+        _library.AddMovie(name, _libraryId, providerIds);
 
     /// <summary>The write the analyzer would have produced for this item.</summary>
     public PlannedWrite Plan(params string[] sourceKeys)

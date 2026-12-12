@@ -3,6 +3,9 @@ using Jellyfin.Plugin.UserDataRestore.Core.Analysis;
 using Jellyfin.Plugin.UserDataRestore.Core.Model;
 using Jellyfin.Plugin.UserDataRestore.Core.Planning;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Entities;
 using NSubstitute;
 
 namespace Jellyfin.Plugin.UserDataRestore.Jellyfin.Tests;
@@ -235,6 +238,91 @@ public class PlannedWriteApplierTests
 
         Assert.Equal(WriteOutcome.Uncertain, result.Outcome);
         Assert.Equal("not_persisted", result.Detail);
+    }
+
+    [Fact]
+    public async Task ATargetThatStoppedBeingTheOnlyItemWithItsKeysIsNotWrittenTo()
+    {
+        using var harness = WriteHarness.ForMovie(Selected);
+        harness.Database.AddDetached(WriteHarness.UserId, "tt0133093");
+        var write = harness.Plan("tt0133093");
+
+        // A second copy appears with the same IMDb ID. A metadata refresh can do this
+        // without a library scan, so the run-wide index built at the start never sees it.
+        harness.AddMovie("The Matrix (Remastered)", new() { ["Imdb"] = "tt0133093" });
+
+        var result = await harness.ApplyAsync(write);
+
+        Assert.Equal(WriteOutcome.Skipped, result.Outcome);
+        Assert.StartsWith(TargetRevalidation.KeyNoLongerUnique, result.Detail, StringComparison.Ordinal);
+        harness.UserDataManager.DidNotReceiveWithAnyArgs().SaveUserData(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task ATargetThatGainedStateSinceTheAnalysisIsLeftAlone()
+    {
+        using var harness = WriteHarness.ForMovie(Selected);
+        harness.Database.AddDetached(WriteHarness.UserId, "tt0133093");
+        var write = harness.Plan("tt0133093");
+
+        // The user started watching it between the analysis and the write. The manager
+        // knows before any row reaches the database.
+        harness.UserDataManager.GetUserData(Arg.Any<User>(), Arg.Any<BaseItem>())
+            .Returns(new UserItemData { Key = "tt0133093", Played = false, PlaybackPositionTicks = 600_000_000 });
+
+        var result = await harness.ApplyAsync(write);
+
+        Assert.Equal(WriteOutcome.Skipped, result.Outcome);
+        Assert.Equal("target_gained_state", result.Detail);
+        harness.UserDataManager.DidNotReceiveWithAnyArgs().SaveUserData(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task ADatabaseHoldingOtherStateAfterTheSaveIsUncertain()
+    {
+        using var harness = WriteHarness.ForMovie(Selected);
+        harness.Database.AddDetached(WriteHarness.UserId, "tt0133093");
+        var write = harness.Plan("tt0133093");
+
+        // Something else writes the pair under another key while the save lands, so the
+        // manager's read-back agrees but storage does not.
+        harness.UserDataManager
+            .When(manager => manager.SaveUserData(
+                Arg.Any<User>(), Arg.Any<BaseItem>(), Arg.Any<UpdateUserItemDataDto>(), Arg.Any<UserDataSaveReason>()))
+            .Do(_ => harness.Database.AddCurrent(WriteHarness.UserId, harness.Item.Id, "stale-key", playCount: 77));
+
+        var result = await harness.ApplyAsync(write);
+
+        Assert.Equal(WriteOutcome.Uncertain, result.Outcome);
+        Assert.Equal("persisted_state_mismatch", result.Detail);
+    }
+
+    [Fact]
+    public async Task AKeyTheSaveLeftWithoutARowDoesNotUndoTheRestore()
+    {
+        // The server stored the state under one of the item's keys only. What was asked
+        // for is back and correct, so the restore stands; the missing names are logged.
+        using var harness = WriteHarness.ForMovie(Selected);
+        harness.Database.AddDetached(WriteHarness.UserId, "tt0133093");
+        var write = harness.Plan("tt0133093");
+        harness.SwallowPersistence = true;
+        harness.UserDataManager
+            .When(manager => manager.SaveUserData(
+                Arg.Any<User>(), Arg.Any<BaseItem>(), Arg.Any<UpdateUserItemDataDto>(), Arg.Any<UserDataSaveReason>()))
+            .Do(_ => harness.Database.AddCurrent(
+                WriteHarness.UserId,
+                harness.Item.Id,
+                "tt0133093",
+                write.State.Played,
+                write.State.PlayCount,
+                write.State.PlaybackPositionTicks,
+                write.State.IsFavorite,
+                write.State.Rating));
+
+        var result = await harness.ApplyAsync(write);
+
+        Assert.Equal(WriteOutcome.Restored, result.Outcome);
+        Assert.Null(result.Detail);
     }
 
     [Fact]
