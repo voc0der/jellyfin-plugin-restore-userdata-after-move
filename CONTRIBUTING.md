@@ -44,6 +44,21 @@ for p in Core Database Jellyfin; do
 done
 ```
 
+Each suite's report covers only the code that suite exists to test, set by the
+`coverage.runsettings` beside its project: the core suite measures
+`Jellyfin.Plugin.UserDataRestore.Core`, the adapter suite measures the plugin
+assembly, and the database suite measures the `UserDataReader` and
+`DatabaseModelGate` sources it compiles in. Without that, each report also counted
+whatever else its suite happened to load, and the database suite's measured none of
+its own code at all. Lint fails when any of the three is below **95% line
+coverage** (`coverage-minimum` in `.github/workflows/lint.yml`):
+
+```bash
+python3 ../jellyfin-plugins/plugin-ci/coverage.py cov --minimum 95
+```
+
+The collector stays off in a plain `dotnet test`; only `--collect` turns it on.
+
 Merging the reports needs the `filename` paths normalised first: the suites spell
 the same source file two different ways, and a naive merge double counts every
 file and reports about half the real number. The README badge counts `src/` only,

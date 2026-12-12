@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scopes this suite's coverage report to the reader and model gate this project compiles in from src/, which land in the test assembly itself.
+     Off unless asked for: `dotnet test` reads this file for every run, and a
+     listed collector would otherwise run on each one. Asking for "XPlat Code Coverage"
+     on the command line, as Lint does, turns it on with this configuration. -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage" enabled="false">
+        <Configuration>
+          <IncludeTestAssembly>true</IncludeTestAssembly>
+          <Include>[Jellyfin.Plugin.UserDataRestore.Database.Tests]Jellyfin.Plugin.UserDataRestore.Jellyfin.*</Include>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
