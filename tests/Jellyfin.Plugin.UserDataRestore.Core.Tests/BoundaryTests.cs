@@ -104,10 +104,7 @@ public sealed class RetentionBoundaryTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Needs a directory this user cannot delete from.");
         var started = new DateTimeOffset(2026, 8, 14, 3, 0, 0, TimeSpan.Zero);
         string newest;
-        using (var older = RunLedger.Open(_directory, started))
-        {
-        }
-
+        RunLedger.Open(_directory, started).Dispose();
         using (var latest = RunLedger.Open(_directory, started.AddHours(1)))
         {
             newest = latest.Path;
