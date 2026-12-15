@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.UserDataRestore.Core.Analysis;
+using Jellyfin.Plugin.UserDataRestore.Core.Model;
 using Jellyfin.Plugin.UserDataRestore.Jellyfin;
 
 namespace Jellyfin.Plugin.UserDataRestore.Jellyfin.Tests;
@@ -125,6 +126,36 @@ public class LibraryItemCollectorTests
 
         Assert.Contains("tt0903747001001", snapshot.UserDataKeys);
         Assert.Contains(episode.Id.ToString("D"), snapshot.UserDataKeys);
+    }
+
+    // The series' own provider IDs travel with each of its episodes, because they are what
+    // ties an episode to rows stranded under the series' keys.
+    [Fact]
+    public void ACollectedEpisodeCarriesItsSeriesProviderIds()
+    {
+        var library = FakeLibrary.Create();
+        var series = library.AddSeries("Breaking Bad", Selected, new() { ["Imdb"] = "tt0903747" });
+        var episode = library.AddEpisode(series, Selected, season: 1, episode: 1);
+        var unnamed = library.AddSeries("Unknown Show", Selected);
+        unnamed.ProviderIds = null!;
+
+        var snapshots = new LibraryItemCollector(library.Manager, _ => true)
+            .Collect([Selected], checkPathExists: false, CancellationToken.None);
+
+        var snapshot = Assert.Single(snapshots, item => item.ItemId == episode.Id);
+        Assert.Equal("tt0903747", snapshot.SeriesProviderIds["imdb"]);
+    }
+
+    [Fact]
+    public void AnItemThatIsNeitherAMovieNorAnEpisodeIsClassedOther()
+    {
+        var library = FakeLibrary.Create();
+        var series = library.AddSeries("Breaking Bad", Selected, new() { ["Imdb"] = "tt0903747" });
+
+        var snapshot = new LibraryItemCollector(library.Manager, _ => true)
+            .Snapshot(series, [Selected], checkPathExists: false);
+
+        Assert.Equal(ItemKind.Other, snapshot.Kind);
     }
 
     [Fact]

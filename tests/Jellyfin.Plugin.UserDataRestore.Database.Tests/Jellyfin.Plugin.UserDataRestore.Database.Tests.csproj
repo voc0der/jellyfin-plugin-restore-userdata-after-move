@@ -65,6 +65,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Jellyfin.Plugin.UserDataRestore.Core/Jellyfin.Plugin.UserDataRestore.Core.csproj" />
     <Compile Include="../Fixtures/UserDataDatabase.cs" Link="UserDataDatabase.cs" />
+    <Compile Include="../Shared/DatabaseModelGateTests.cs" Link="DatabaseModelGateTests.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.UserDataRestore/Jellyfin/UserDataReader.cs" Link="UserDataReader.cs" />
     <Compile Include="../../src/Jellyfin.Plugin.UserDataRestore/Jellyfin/DatabaseModelGate.cs" Link="DatabaseModelGate.cs" />
   </ItemGroup>

@@ -194,6 +194,22 @@ public class PlannedWriteApplierTests
         Assert.Equal("save_threw", result.Detail);
     }
 
+    // Before the save nothing has been written, so stopping the run is a plain cancellation
+    // rather than an answer about the item.
+    [Fact]
+    public async Task ACancellationBeforeTheSaveStopsTheRunAndWritesNothing()
+    {
+        using var harness = WriteHarness.ForMovie(Selected);
+        harness.Database.AddDetached(WriteHarness.UserId, "tt0133093");
+        var write = harness.Plan("tt0133093");
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => harness.ApplyAsync(write, cancelled.Token));
+
+        harness.UserDataManager.DidNotReceiveWithAnyArgs().SaveUserData(default!, default!, default!, default);
+    }
+
     [Fact]
     public async Task ACancellationInsideTheSaveIsStillAnswerableAsUncertain()
     {
