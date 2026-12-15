@@ -51,6 +51,7 @@
 
   <ItemGroup>
     <Compile Include="../Fixtures/UserDataDatabase.cs" Link="UserDataDatabase.cs" />
+    <Compile Include="../Shared/DatabaseModelGateTests.cs" Link="DatabaseModelGateTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

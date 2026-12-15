@@ -116,6 +116,29 @@ public class ApplySequenceTests
             result => Assert.Equal(ApplySequence.LibraryScanStarted, result.Detail));
     }
 
+    // Only the checks before the save take the token, so an attempt that throws a
+    // cancellation wrote nothing: it and everything after it are recorded as cancelled.
+    [Fact]
+    public async Task ACancellationThrownByAnAttemptAbandonsItAndTheRest()
+    {
+        var writes = Enumerable.Range(0, 3).Select(Write).ToArray();
+        var recorded = new List<WriteResult>();
+
+        var results = await ApplySequence.RunAsync(
+            writes,
+            (write, _) => Array.IndexOf(writes, write) == 1
+                ? Task.FromException<WriteResult>(new OperationCanceledException())
+                : Task.FromResult(new WriteResult(write, WriteOutcome.Restored, null)),
+            () => false,
+            recorded.Add,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(WriteOutcome.Restored, results[0].Outcome);
+        Assert.All(results.Skip(1), result => Assert.Equal(ApplySequence.Cancelled, result.Detail));
+        Assert.True(ApplySequence.WasCancelled(results));
+        Assert.Equal(3, recorded.Count);
+    }
+
     [Fact]
     public async Task AScanAlreadyRunningAttemptsNothing()
     {

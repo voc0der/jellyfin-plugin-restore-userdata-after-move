@@ -135,7 +135,9 @@ internal sealed class WriteHarness : IDisposable
         };
     }
 
-    public Task<WriteResult> ApplyAsync(PlannedWrite write) =>
+    public Task<WriteResult> ApplyAsync(PlannedWrite write) => ApplyAsync(write, CancellationToken.None);
+
+    public Task<WriteResult> ApplyAsync(PlannedWrite write, CancellationToken cancellationToken) =>
         new PlannedWriteApplier(
             UserManager,
             LibraryManager,
@@ -144,7 +146,7 @@ internal sealed class WriteHarness : IDisposable
             new LibraryItemCollector(LibraryManager, _ => true),
             Options,
             KeyOwnership.Build([new LibraryItemCollector(LibraryManager, _ => true).Snapshot(Item, Options.EligibleLibraryIds, false)]),
-            NullLogger.Instance).ApplyAsync(write, CancellationToken.None);
+            NullLogger.Instance).ApplyAsync(write, cancellationToken);
 
     public void Dispose() => _database.Dispose();
 
