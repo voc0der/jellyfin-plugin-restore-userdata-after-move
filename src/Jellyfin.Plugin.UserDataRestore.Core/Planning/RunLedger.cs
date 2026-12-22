@@ -67,8 +67,11 @@ public sealed class RunLedger : IDisposable
         // side would silently relocate the file out of the plugin's directory.
         var path = System.IO.Path.Join(directory, Prefix + timestamp + Extension);
 
+        // Unbuffered: every line is flushed as it is written, so a buffer saves
+        // nothing. After a failed write it would keep the line and fail again on
+        // close, where the exception ends the run instead of costing one line.
         return new RunLedger(
-            new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read),
+            new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read, bufferSize: 0),
             path);
     }
 
