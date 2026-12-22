@@ -1,3 +1,4 @@
+using System.Globalization;
 using Jellyfin.Plugin.UserDataRestore.Core.Planning;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
@@ -240,6 +241,28 @@ public sealed class RestoreUserDataTaskTests
         Assert.Equal("restored", Assert.Single(harness.ReadPlan().Writes).Outcome);
         Assert.Empty(RunLedger.List(harness.Plugin.PlanDirectory));
         Assert.Contains(harness.Messages, entry => entry.Level == LogLevel.Error && entry.Message.Contains("Could not open a run ledger", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ALedgerThatStopsAcceptingWritesDoesNotDisturbTheRestores()
+    {
+        Assert.SkipUnless(File.Exists("/dev/full"), "Needs /dev/full to stand for a disk that fills up mid-run.");
+        using var harness = TwoMovies();
+        Directory.CreateDirectory(harness.Plugin.PlanDirectory);
+
+        // The ledger is named for the second the run starts in, so every second the
+        // run could plausibly start in leads to the full disk.
+        var now = DateTimeOffset.UtcNow;
+        for (var second = 0; second < 120; second++)
+        {
+            var name = "run-" + now.AddSeconds(second).ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture) + ".jsonl";
+            File.CreateSymbolicLink(Path.Join(harness.Plugin.PlanDirectory, name), "/dev/full");
+        }
+
+        await harness.ExecuteAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["restored", "restored"], harness.ReadPlan().Writes.Select(write => write.Outcome));
+        Assert.Equal(2, harness.Messages.Count(entry => entry.Level == LogLevel.Error && entry.Message.Contains("in this run's ledger", StringComparison.Ordinal)));
     }
 
     [Fact]
