@@ -51,6 +51,12 @@ public class FingerprintTests
     }
 
     [Fact]
+    public void AFingerprintRendersAsRowsAndDigest()
+    {
+        Assert.Equal("3:abc", new UserDataFingerprint(3, "abc").ToString());
+    }
+
+    [Fact]
     public void EveryColumnParticipates()
     {
         var itemId = Guid.NewGuid();

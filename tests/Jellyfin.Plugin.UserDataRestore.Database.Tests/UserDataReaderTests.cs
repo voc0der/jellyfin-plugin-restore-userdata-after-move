@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.UserDataRestore.Jellyfin;
 using Jellyfin.Plugin.UserDataRestore.Tests.Fixtures;
+using NSubstitute;
 
 namespace Jellyfin.Plugin.UserDataRestore.Database.Tests;
 
@@ -165,6 +166,21 @@ public class UserDataReaderTests
 
         Assert.Equal(450, rows.Count);
         Assert.Equal(450, rows.Select(row => row.ItemId).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task NoPairsAsksTheDatabaseNothing()
+    {
+        // A run whose rows all resolve without a target has no pairs left to
+        // inspect, and an empty key set is not a query worth sending.
+        using var database = UserDataDatabase.Create();
+        database.AddCurrent(UserA, MovieId, "tt0133093");
+        var reader = database.Reader;
+        database.Factory.ClearReceivedCalls();
+
+        Assert.Empty(await reader.ReadCurrentAsync([], CancellationToken.None));
+
+        Assert.Empty(database.Factory.ReceivedCalls());
     }
 
     [Fact]

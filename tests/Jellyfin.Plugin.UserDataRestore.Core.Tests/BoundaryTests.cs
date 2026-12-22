@@ -54,6 +54,76 @@ public class KeyEvidenceBoundaryTests
     }
 }
 
+public class WireNameBoundaryTests
+{
+    // A plan or ledger with an outcome no reader knows is worse than a run that stops.
+    [Fact]
+    public void AnUnknownWriteOutcomeIsRefused()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => WriteOutcomes.ToWire((WriteOutcome)99));
+    }
+
+    // An eligible item has no reason to report, so asking for one is a mistake in the caller.
+    [Fact]
+    public void AnItemThatWasNotExcludedHasNoReasonCode()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ItemEligibility.ToReasonCode(ItemExclusion.None));
+        Assert.Equal(ReasonCode.UnsupportedCurrentItem, ItemEligibility.ToReasonCode(ItemExclusion.MissingPath));
+    }
+}
+
+public class PairsToInspectBoundaryTests
+{
+    // The pairs are what the database is asked about. A row already settled needs no lookup, and
+    // a fixed order keeps the query, and so the run, repeatable.
+    [Fact]
+    public void OnlyUnsettledPairsAreInspectedInAFixedOrder()
+    {
+        var first = new Guid("11111111-0000-0000-0000-000000000000");
+        var second = new Guid("22222222-0000-0000-0000-000000000000");
+        var settled = new Guid("33333333-0000-0000-0000-000000000000");
+
+        var candidates = DetachedUserDataAnalyzer.BuildCandidates(new AnalysisInput
+        {
+            DetachedRows =
+            [
+                Scenario.Row(Scenario.UserA, "tt0000002"),
+                Scenario.Row(Scenario.UserA, "tt0000001"),
+                Scenario.RowWith(Scenario.UserA, "tt0000003", new RecoveryState()),
+            ],
+            CurrentItems =
+            [
+                Scenario.Movie(first, imdb: "tt0000001"),
+                Scenario.Movie(second, imdb: "tt0000002"),
+                Scenario.Movie(settled, imdb: "tt0000003"),
+            ],
+            KnownUserIds = new HashSet<Guid> { Scenario.UserA },
+            Options = Scenario.Options(),
+        });
+
+        Assert.Equal([(Scenario.UserA, first), (Scenario.UserA, second)], candidates.PairsToInspect);
+    }
+}
+
+public class DateTimeNormalizationBoundaryTests
+{
+    // The same instant must compare equal however the provider labelled it.
+    [Fact]
+    public void ALocalTimestampIsConvertedAndAnUnspecifiedOneIsRelabelled()
+    {
+        var utc = new DateTime(2026, 8, 12, 9, 30, 0, DateTimeKind.Utc);
+
+        Assert.Equal((utc, DateTimeKind.Utc), Normalized(utc.ToLocalTime()));
+        Assert.Equal((utc, DateTimeKind.Utc), Normalized(DateTime.SpecifyKind(utc, DateTimeKind.Unspecified)));
+
+        static (DateTime Value, DateTimeKind Kind) Normalized(DateTime value)
+        {
+            var normalized = DateTimeNormalization.ToUtc(value);
+            return (normalized, normalized.Kind);
+        }
+    }
+}
+
 public class SourceStateValidatorBoundaryTests
 {
     // A stranded row with no user cannot be restored to anybody.
@@ -127,6 +197,32 @@ public sealed class RetentionBoundaryTests : IDisposable
 
         Assert.Equal(0, new PlanStore(_directory).PruneToLatest(1));
         Assert.Equal(2, new PlanStore(_directory).List().Count);
+    }
+
+    // The plan ID names the file and seals its contents, so a plan without one is not finished.
+    [Fact]
+    public void AnUnsealedPlanIsNotWritten()
+    {
+        var movieId = new Guid("74f9957e-b453-7dbb-b614-d528834acab2");
+        var result = Scenario.Analyze([Scenario.Row(Scenario.UserA, "tt0133093")], [Scenario.Movie(movieId)]);
+        var sealedPlan = PlanBuilder.Build(result, new PlanContext
+        {
+            PluginVersion = "1.0.0.0",
+            TargetJellyfinVersion = "12.0.0",
+            JellyfinPackageVersion = "12.0.0",
+            TargetAbi = "12.0.0.0",
+            ServerId = "test-server",
+            ServerVersion = "12.0.0",
+            CreatedUtc = new DateTimeOffset(2026, 8, 14, 3, 0, 0, TimeSpan.Zero),
+            Options = Scenario.Options(),
+            FingerprintBefore = new Core.Verification.UserDataFingerprint(1, "abc"),
+            FingerprintAfter = new Core.Verification.UserDataFingerprint(1, "abc"),
+            WriteResults = [.. result.Writes.Select(write => new WriteResult(write, WriteOutcome.Restored, null))],
+        });
+        var store = new PlanStore(_directory);
+
+        Assert.Throws<ArgumentException>(() => store.Write(sealedPlan with { PlanId = string.Empty }));
+        Assert.Empty(store.List());
     }
 
     [Fact]
