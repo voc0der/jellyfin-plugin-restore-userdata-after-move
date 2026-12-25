@@ -50,11 +50,11 @@ Each suite's report covers only the code that suite exists to test, set by the
 assembly, and the database suite measures the `UserDataReader` and
 `DatabaseModelGate` sources it compiles in. Without that, each report also counted
 whatever else its suite happened to load, and the database suite's measured none of
-its own code at all. Lint fails when any of the three is below **99.5% line
+its own code at all. Lint fails when any of the three is below **100% line
 coverage** (`coverage-minimum` in `.github/workflows/lint.yml`):
 
 ```bash
-python3 ../jellyfin-plugins/plugin-ci/coverage.py cov --minimum 99.5
+python3 ../jellyfin-plugins/plugin-ci/coverage.py cov --minimum 100
 ```
 
 The collector stays off in a plain `dotnet test`; only `--collect` turns it on.
