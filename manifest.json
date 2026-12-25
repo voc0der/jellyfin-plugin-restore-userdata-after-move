@@ -8,6 +8,14 @@
     "owner": "voc0der",
     "versions": [
       {
+        "version": "1.0.0.35",
+        "changelog": "## What's Changed\n\n- fix(manifest): declare Jellyfin 12.4 as the oldest supported server (#101) (e530b47)\n- test(coverage): cover the root as a prefix, and hold 100% (#100) (a9738b9)\n- chore(release): update the plugin catalogue for 1.0.0.34 (89a28b7)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/compare/1.0.0.34...1.0.0.35\n",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/releases/download/1.0.0.35/RestoreUserDataAfterMove_1.0.0.35_jellyfin-12.0.0.zip",
+        "checksum": "c519d893d4f98c89548c71a90cb0f4a0",
+        "timestamp": "2026-12-25T13:12:55Z"
+      },
+      {
         "version": "1.0.0.34",
         "changelog": "## What's Changed\n\n- chore(deps): update dependency microsoft.entityframeworkcore.sqlite to v10.0.16 (4236d75)\n- test(coverage): cover the wire names, unsettled pairs and unsealed plans, and hold 99.5% (#98) (d519ade)\n- chore(release): update the plugin catalogue for 1.0.0.33 (c4e7aab)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/compare/1.0.0.33...1.0.0.34\n",
         "targetAbi": "12.0.0.0",
