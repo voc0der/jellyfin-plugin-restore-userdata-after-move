@@ -21,7 +21,7 @@ OUT="artifacts"
 # the file name was the only place the distinction survived. Now that the
 # build is against stable the two agree, and the convention still holds.
 TARGETS=(
-    "net10.0:12.0.0:12.0.0.0"
+    "net10.0:12.0.0:12.4.0.0"
 )
 
 rm -rf "$OUT"
