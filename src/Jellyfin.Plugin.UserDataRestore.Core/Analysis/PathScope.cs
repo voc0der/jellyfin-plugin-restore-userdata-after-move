@@ -27,11 +27,6 @@ public static class PathScope
         var normalizedPath = Normalize(path);
         var normalizedPrefix = Normalize(prefix);
 
-        if (normalizedPrefix.Length == 0)
-        {
-            return false;
-        }
-
         if (string.Equals(normalizedPath, normalizedPrefix, comparison))
         {
             return true;
@@ -95,15 +90,8 @@ public static class PathScope
             }
         }
 
-        if (candidate.Length > 1)
-        {
-            candidate = candidate.TrimEnd(Path.DirectorySeparatorChar);
-            if (candidate.Length == 0)
-            {
-                return Path.DirectorySeparatorChar.ToString();
-            }
-        }
-
-        return candidate;
+        // Nothing but separators is the root, which keeps one.
+        var trimmed = candidate.TrimEnd(Path.DirectorySeparatorChar);
+        return trimmed.Length == 0 ? candidate[..1] : trimmed;
     }
 }

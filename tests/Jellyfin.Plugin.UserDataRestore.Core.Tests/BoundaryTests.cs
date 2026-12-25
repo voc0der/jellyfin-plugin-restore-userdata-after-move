@@ -145,6 +145,17 @@ public class PathScopeBoundaryTests
         Assert.Equal(string.Empty, PathScope.Normalize("   "));
     }
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("//")]
+    [InlineData("/data/..")]
+    public void TheRootKeepsItsSeparatorAndHoldsEverything(string root)
+    {
+        Assert.Equal(Path.GetFullPath("/"), PathScope.Normalize(root));
+        Assert.True(PathScope.IsBeneath("/data/library/tv", root, StringComparison.Ordinal));
+        Assert.False(PathScope.IsBeneath("data/library/tv", root, StringComparison.Ordinal));
+    }
+
     // A path the platform cannot resolve keeps its spelling and simply matches nothing it
     // is not literally beneath.
     [Fact]
