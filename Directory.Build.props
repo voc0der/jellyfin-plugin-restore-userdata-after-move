@@ -22,7 +22,7 @@
     <Company>voc0der</Company>
     <Product>Restore User Data After Move</Product>
     <Copyright>Copyright (c) 2026 voc0der</Copyright>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move</RepositoryUrl>
   </PropertyGroup>
 
