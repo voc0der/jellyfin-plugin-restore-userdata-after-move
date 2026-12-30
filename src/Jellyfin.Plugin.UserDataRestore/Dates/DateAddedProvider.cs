@@ -57,7 +57,7 @@ public sealed class DateAddedProvider(DateAddedEvents events, DateKeeper keeper,
                 return ItemUpdateType.MetadataImport;
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Jellyfin would count the refresh as failed and repeat it on every scan.
             logger.LogError(ex, "Could not restore the date added of {Path}", item.Path);

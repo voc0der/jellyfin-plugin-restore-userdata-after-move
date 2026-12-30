@@ -292,14 +292,14 @@ public sealed class DateAddedEvents : IHostedService
         _rewrite = false;
     }
 
-    /// <summary>Nothing here may ever reach Jellyfin as an exception: a missed date is the worst it is worth.</summary>
+    /// <summary>No failure here may reach Jellyfin, short of running out of memory: a missed date is the worst it is worth.</summary>
     private void Guarded(string what, Action action)
     {
         try
         {
             action();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Could not {What} while keeping dates added", what);
         }

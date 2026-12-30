@@ -116,9 +116,8 @@ public class DateKeeperTests
     public void AChainOfMovesCarriesTheDateAllTheWay()
     {
         _keeper.Removed(Movie("/a/M/M.mkv", Original, Matrix));
-        foreach (var folder in new[] { "b", "c", "a", "b" })
+        foreach (var item in new[] { "b", "c", "a", "b" }.Select(folder => Movie($"/{folder}/M/M.mkv", Late, Matrix)))
         {
-            var item = Movie($"/{folder}/M/M.mkv", Late, Matrix);
             Assert.Equal(Original, Arrive(item));
             Save(item, Original);
             _keeper.ScanFinished();

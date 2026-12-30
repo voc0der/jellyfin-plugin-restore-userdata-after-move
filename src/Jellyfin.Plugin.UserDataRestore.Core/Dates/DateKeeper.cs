@@ -397,11 +397,10 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
     private List<Restoration> Wake(IEnumerable<string> keys, bool stale)
     {
         var woken = new List<Restoration>();
-        foreach (var arrival in _arrivalIndex.Find(keys))
+        foreach (var arrival in _arrivalIndex.Find(keys).Where(a => a is { Refreshed: true, Item: not null } && a.Stale == stale))
         {
-            if (arrival is { Refreshed: true, Item: { } current }
-                && arrival.Stale == stale
-                && Correct(arrival, claimAsStale: stale) is { } date)
+            var correction = Correct(arrival, claimAsStale: stale);
+            if (arrival.Item is { } current && correction is { } date)
             {
                 Note(arrival);
                 woken.Add(new Restoration(arrival.Id, current.Path, current.DateCreated, date));
