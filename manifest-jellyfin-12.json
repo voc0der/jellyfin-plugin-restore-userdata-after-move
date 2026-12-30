@@ -8,6 +8,14 @@
     "owner": "voc0der",
     "versions": [
       {
+        "version": "1.0.0.36",
+        "changelog": "## What's Changed\n\n- feat(dates): keep the date added of moved, renamed and replaced media (#102) (f07fc09)\n- chore(license): change from MIT to GPL-3.0 [skip ci] (f71d1ed)\n- chore(release): update the plugin catalogue for 1.0.0.35 (36ca50b)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/compare/1.0.0.35...1.0.0.36\n",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/releases/download/1.0.0.36/RestoreUserDataAfterMove_1.0.0.36_jellyfin-12.0.0.zip",
+        "checksum": "5f4ac1b1c5aa7dccef3199aa72fec25c",
+        "timestamp": "2026-12-30T21:43:10Z"
+      },
+      {
         "version": "1.0.0.35",
         "changelog": "## What's Changed\n\n- fix(manifest): declare Jellyfin 12.4 as the oldest supported server (#101) (e530b47)\n- test(coverage): cover the root as a prefix, and hold 100% (#100) (a9738b9)\n- chore(release): update the plugin catalogue for 1.0.0.34 (89a28b7)\n\n**Full Changelog**: https://github.com/voc0der/jellyfin-plugin-restore-userdata-after-move/compare/1.0.0.34...1.0.0.35\n",
         "targetAbi": "12.4.0.0",
