@@ -30,7 +30,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 HARNESS = REPO / "scripts" / "gap" / "gap.sh"
 WORKFLOW = pathlib.Path(__file__).with_name("live-gap.yml")
 
-# SERVER_LINES=(12.0), wherever the harness spells one out. Not anchored to
+# SERVER_LINES=(12.4), wherever the harness spells one out. Not anchored to
 # the start of a line: the default sits behind a `||`, and a case arm that
 # selects several lines at once would sit behind a pattern. The word boundary
 # is what keeps SERVER_LINES+=("$1") out — that one appends the argument it was

@@ -29,13 +29,19 @@ what the table did rather than asserting the run changed nothing.
 
 See [§17](#17-empirical-results) for method and results, [`evidence/`](evidence/)
 for probe source, logs, and row dumps, and [`scripts/gap/`](scripts/gap/) for the
-end-to-end harness that stands up a throwaway Jellyfin 12.0 server and asserts
+end-to-end harness that stands up a throwaway Jellyfin 12.4 server and asserts
 the behaviour above against a real one.
 **Scope:** One-shot recovery of user state that Jellyfin detached after path-based
-item identity changed.  This is recovery only.  Preventing *future* loss is a
-separate problem, addressed by the stable-path design in the Coldarr repository
-(`jellyfin-path-stability.md`); nothing in this plugin depends on it, and the
-plugin is useful to any Jellyfin administrator who has reorganised a library.
+item identity changed.  For user state this is recovery only.  Preventing *future*
+loss of it is a separate problem, addressed by the stable-path design in the
+Coldarr repository (`jellyfin-path-stability.md`); nothing in this plugin depends
+on it, and the plugin is useful to any Jellyfin administrator who has reorganised
+a library.
+**Second part:** An option, off by default, that keeps the *date added* of media
+that is moved, renamed or replaced.  It works the other way round, while the
+server runs and before anything is lost, so it has rules of its own.  They are in
+[§19](#19-keeping-the-date-added), and §1 to §18 are about user state alone unless
+they say otherwise.
 **Form:** A separate Jellyfin plugin with two manual scheduled tasks: analyze and
 apply.
 
@@ -224,7 +230,9 @@ reason to update or delete tombstones directly.
 ### 3.2 Non-goals
 
 - Preventing future detachment.  The stable-path subsystem owns that.
-- Running after scans, polling, syncing, or maintaining a permanent mapping.
+- Running after scans, polling, syncing, or maintaining a permanent mapping.  The
+  date added is the exception: it cannot be recovered afterwards, because Jellyfin
+  deletes it with the item (§19).
 - Recovering to a different Jellyfin server whose user IDs changed.
 - Guessing from titles, filenames, years, or fuzzy provider searches.
 - Restoring series, seasons, folders, collections, playlists, music, people,
@@ -239,7 +247,8 @@ reason to update or delete tombstones directly.
 
 ## 4. Safety invariants
 
-These are implementation requirements, not preferences.
+These are implementation requirements, not preferences.  They are about user data.
+The date added has its own in §19.2.
 
 1. **No direct user-data writes.** The EF context is query-only.  Every recovery
    write goes through `IUserDataManager.SaveUserData`.
@@ -304,6 +313,9 @@ The scheduled tasks need:
 | `IApplicationPaths` or plugin data path | Plans, ledgers, and plugin configuration |
 | `ILogger` | Summary and diagnostic logging |
 
+The date added needs `ILibraryManager` for its events, `IProviderManager` to ask
+for a refresh, and the same database context for one read (§19.3).
+
 Do not make loopback HTTP calls to Jellyfin.  The manager is the same logical
 write path without authentication, network, serialization, or base-URL failure
 modes.
@@ -353,6 +365,8 @@ enforcement observed during the same probe.
 - Final path prefixes.  **Always the in-scope libraries' own configured
   locations**, read from the server.
 - Whether items whose media file is missing are skipped.  Always on.
+- Three switches for the date added, all off (§19.5).  They apply to every
+  library, not only the ticked ones.
 
 The library list is the only editable scope setting.  The two path settings were
 editable through 1.0.0.7; requiring them guaranteed that the first run of a fresh
@@ -1242,7 +1256,7 @@ optional and does not run only when somebody remembers it.
 
 ### 12.3 Disposable-server integration suite
 
-Run the same black-box scenario on Jellyfin 12.0:
+Run the same black-box scenario on Jellyfin 12.4:
 
 1. Start a clean server with tiny generated movie and episode media plus local
    NFO provider IDs.
@@ -1300,7 +1314,7 @@ Two details of that arrangement are deliberate:
   process stops at the first failed assertion, so a break in one line would
   leave the next unexercised and the report would say nothing about the part
   that might be fine.  Split, all always run, and they finish in the time of the
-  slowest one.  There is one line today, 12.0; the matrix stays so that adding
+  slowest one.  There is one line today, 12.4; the matrix stays so that adding
   the next release is a one-word change.
 - **No concurrency group.**  A group's *pending* slot is where runs get dropped —
   the hazard the shared workflow check (`plugin-ci/check-workflows.py` in
@@ -1396,7 +1410,10 @@ The first releasable version must satisfy all of the following:
 | Restore stream indexes | Positional indexes may no longer identify the same streams after replacement |
 | Parallel apply | Raises lock pressure and expands the failure blast radius |
 | One persistent "apply mode" task | Can become a repeating mutator if a trigger is later added |
-| Post-scan hook or Coldarr scheduler integration | Converts bounded recovery into a standing reconciliation system |
+| Post-scan hook or Coldarr scheduler integration for user state | Converts bounded recovery into a standing reconciliation system.  The date added is always active because it has to be (§19) |
+| Restoring the date added in the scheduled task | By the time a task runs, Jellyfin has deleted the old item and its date with it |
+| Restoring the date added from outside, through the API | Costs a second save for every item, looks like an edit by hand, and leaves a window in which the late date shows |
+| A permanent copy of every date | Has to read the whole library at startup, and goes stale whenever it misses an edit |
 
 ---
 
@@ -1706,7 +1723,8 @@ default is dropped, a trigger set by hand survives every later update.
 
 ### 18.2 Known limits
 
-- It does not prevent future loss.  It cleans up after a move.
+- It does not prevent future loss of user state.  It cleans up after a move.  The
+  limits of the date added are in §19.7.
 - It cannot reach user data on items Jellyfin has not removed yet.  When a folder
   drains completely, Jellyfin defers removing the items that lived there; they
   stay in the library holding their user data, undetached, and so out of scope
@@ -1728,3 +1746,153 @@ default is dropped, a trigger set by hand survives every later update.
   plain scan, and whether stable 12.0's behaviour is intended upstream has not
   been established.  Found by the live proof, which now asks for the refresh
   explicitly.
+
+---
+
+## 19. Keeping the date added
+
+Jellyfin keeps the date added with the item.  Move the file and the old item is
+deleted, date included, and the new one gets the creation date of its file.  The
+result is a library where "recently added" lists whatever was moved last.  Unlike
+user data, nothing is left behind to recover from, so this part has to be there
+when it happens.
+
+It is off until somebody turns it on.  While it is off, every hook returns before
+doing anything.
+
+### 19.1 How it works
+
+```text
+ItemRemoved ── date, provider IDs, path ──> DateKeeper (memory only)
+ItemAdded ─── this item is new ───────────>     │
+                                                │ which removed title is this?
+refresh of the new item ── last provider <──────┘
+          │
+          └── sets DateCreated, and Jellyfin saves it with everything else
+```
+
+The date is set inside the refresh that Jellyfin runs anyway, after the provider
+IDs are known and before the item is saved.  It costs no write of its own, and
+the late date shows only until that first refresh ends.
+
+If the new item is scanned before the old one is removed, its refresh is already
+over.  The plugin then asks Jellyfin for one more, with default options.
+`IHasItemChangeMonitor` makes that refresh reach the provider, and answers yes
+only for an item that is waiting.
+
+A file replaced under the same name keeps its item.  Jellyfin puts the date of the
+new file on it as the refresh begins, while the database still has the old one.  A
+second provider runs first in every refresh, compares the two, and puts the stored
+date back if it is earlier.
+
+### 19.2 Rules
+
+1. **Only earlier.** A date is never made later.
+2. **Only for items that are new.** An item counts only if it arrived while the
+   plugin was running.
+3. **Movies to movies, episodes to episodes.** At least one provider ID agrees, or
+   the path is the same apart from the extension.  One ID that disagrees rules the
+   match out.  Episodes go by their series' IDs, season and episode number.
+   `TmdbCollection` does not count, since every film in a series of films has it.
+4. **A tie means nothing happens.** If two new items fit one removed title, neither
+   gets the date.  Versions of one title share it.
+5. **A hand edit wins.** Once somebody changes the date of an item, the plugin
+   forgets the title.
+6. **Newer first.** An item that has sat through a full scan without a match was
+   most likely a new title or a second copy.  It can still get a date, but only at
+   the end of the next scan, when nothing newer has claimed it.  Otherwise a copy
+   added last week to another library would take the date of a film that only moved.
+7. **Everything is forgotten after 30 days.** A title deleted and added again within
+   that time keeps its old date.
+8. **Nothing gets in the way of a refresh.** Every hook catches its own errors.
+   Jellyfin would count a failed refresh as one to repeat on every scan.
+9. **Files only.** Series, seasons, folders, extras and the placeholders for
+   missing episodes are never read as a source and never written to.
+
+### 19.3 Parts
+
+| Part | Job |
+|---|---|
+| `Core/Dates/DateKeeper` | The memory and the rules, under one lock.  Knows nothing of Jellyfin, the disk or the database |
+| `Core/Dates/PendingJournal` | The file in §19.4 |
+| `Dates/DateAddedEvents` | Listens to `ItemAdded`, `ItemRemoved` and `ItemUpdated`, and writes the file |
+| `Dates/DateAddedProvider` | Sets the date of a new item at the end of its refresh |
+| `Dates/DateGuardProvider` | Keeps the date of a replaced file at the start of a refresh |
+| `Dates/DateAddedScanTask` | Passes on the end of a full scan, for rule 6 |
+
+Three things shaped this.  The second was measured before any of it was written,
+in [`evidence/dates/`](evidence/dates/):
+
+- With a whole series gone, its episodes are announced with the series as their
+  parent and can no longer look it up.  With a folder above it gone, they can be
+  announced before the series is, and wait for it.
+- A better version that becomes the main one demotes the old file with a save that
+  counts as an edit.  The old file is deleted later without `ItemRemoved`, so the
+  demotion is what the plugin remembers.
+- Moving a file twice in quick succession removes an item that never got its date
+  back.  It passes on what it was owed, not the late date it was carrying.
+
+### 19.4 What goes to disk
+
+Nothing, as a rule.  A scan with nothing to restore saves the same items as it
+does without the plugin.
+
+- **Clean shutdown while a date is waiting:** one small file, `pending-dates.jsonl`
+  in the plugin's data folder.  The next start reads and deletes it.
+- **"Keep pending dates on disk":** the same file, kept up to date.  One line for
+  every removed title, one for every item that arrives while a date is waiting, one
+  when a date is saved.  The file goes when nothing waits any more.
+
+Each line is handed to the system inside the event, before Jellyfin moves on.
+That takes microseconds, and is what survives a crash.  Waiting for the disk is
+what survives a power cut.  It takes far longer, so it happens on another thread,
+once for everything that came up in the meantime.  An earlier version did both on
+the other thread, and a `kill -9` during the first write lost seven titles.
+
+### 19.5 Settings
+
+| Setting | Default | |
+|---|---|---|
+| Also restore date added | off | The feature |
+| Only log what would change | off | Reports each date at information level and writes nothing |
+| Keep pending dates on disk | off | §19.4 |
+
+Dates that are put back are logged at debug level.
+
+### 19.6 Proof
+
+[`scripts/gap/dates.py`](scripts/gap/dates.py) runs with the rest of the live
+harness (§12.3), each scenario on a server of its own:
+
+| Scenario | What has to hold |
+|---|---|
+| `moves` | A move reported by path is right without a full scan.  A full metadata replacement started the moment the item appears changes nothing.  A date set by hand survives refreshes, a scan and another move |
+| `series` | A whole series keeps every episode's date, whichever side is scanned first, and with the folder above it gone.  No series or season is written to |
+| `replaced` | A file replaced under the same name, and a better version next to the old one, for three ways of naming the files |
+| `crash` | `kill -9` at three points of a move of 18 titles.  Every date is right after a restart and a scan, and the file is gone |
+| `restart` | A clean restart between the removal and the arrival |
+| `watching` | Log only reports and writes nothing.  Switched off, Jellyfin behaves as it always did |
+| `quiet` | Five scans with nothing to restore save the same items, in about the same time, as a server without the plugin |
+
+The rules have their own tests, among them a simulation that makes random moves,
+edits, partial scans and restarts and checks every date after each.
+
+### 19.7 Known limits
+
+- **Scans made while the option is off or the plugin is not loaded** are not seen.
+  Moving files while the server is down is fine, since the scan comes afterwards.
+- **A crash** in the middle of a move loses the dates that were waiting, unless
+  they are kept on disk.  All other dates are safe.
+- **A restart between the scan of the new file and the removal of the old one**
+  forgets that the new item is new, unless another date was waiting at the time.
+- **Titles without provider IDs** are matched only if nothing but the extension
+  changes.
+- **Removing a whole library:** Jellyfin can delete its items without announcing
+  each one.
+- **An image-only refresh of a file replaced under the same name** skips metadata
+  providers, so the date can still change.  Setting "Date added behavior for new
+  content" to the scan date avoids this.
+- **Short delay:** the late date shows until the item's refresh ends, which can take
+  minutes in a full scan.
+- **Memory:** about 2 KB for each new item, for 30 days.  Importing 50,000 titles
+  at once takes about 95 MB until then, or until a restart.

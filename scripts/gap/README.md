@@ -14,8 +14,8 @@ claims for a write is true of the database. This script finds out.
 
 ```sh
 scripts/gap/gap.sh                    # every supported server line
-scripts/gap/gap.sh 12.0               # one
-scripts/gap/gap.sh --keep 12.0        # keep the scratch tree afterwards
+scripts/gap/gap.sh 12.4               # one
+scripts/gap/gap.sh --keep 12.4        # keep the scratch tree afterwards
 ```
 
 Exit status is the result. Zero means every assertion held.
@@ -85,6 +85,22 @@ library that was never broken proves nothing.
 - A library scan afterwards completes, and the server logs nothing at error
   level once the run begins.
 
+## Dates
+
+The last step hands the same server and archive to [`dates.py`](dates.py), which
+proves that moved, renamed and replaced media keeps its date added. It starts a
+disposable server for every scenario, eight in all, and runs them side by side in
+a little over a minute. It also runs alone, for all scenarios or the ones named:
+
+```sh
+scripts/gap/dates.py --server ~/.cache/jellyfin-gap/srv/12.4/jellyfin/jellyfin \
+  --plugin artifacts/*_jellyfin-12.0.0.zip --scratch /tmp/dates crash moves
+```
+
+What each scenario has to show is listed in
+[DESIGN.md §19.6](../../DESIGN.md#196-proof). With `--scratch`, every server's
+log, database and media stay behind in a folder named after the scenario.
+
 ## Where it runs
 
 Here, and in CI when started by hand from the Actions tab
@@ -99,7 +115,7 @@ anything.
 
 CI runs one job per server line rather than one run covering all of them,
 because this script stops at the first failed assertion and a break in one line
-would otherwise leave the next untested. There is one line today, 12.0. A
+would otherwise leave the next untested. There is one line today, 12.4. A
 failing job uploads the server log, every plan file, the plugin's saved
 configuration and the database as an artifact, which is the same evidence
 `--keep` leaves behind locally.

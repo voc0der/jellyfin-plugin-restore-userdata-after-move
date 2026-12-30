@@ -22,7 +22,7 @@ compile:
 dotnet build --configuration Release
 ```
 
-The plugin targets `net10.0` and Jellyfin 12.0.0. The adapter tests reference
+The plugin targets `net10.0` and Jellyfin 12.4.0. The adapter tests reference
 Jellyfin.Controller, which needs the ASP.NET Core 10 runtime installed to run.
 
 ## Testing

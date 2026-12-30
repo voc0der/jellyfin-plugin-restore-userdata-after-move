@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        line: [ '12.0' ]
+        line: [ '12.4' ]
 
     # One line takes around 10-11 minutes on a GitHub runner, build included.
     # The rest is headroom for a slower runner and a cold 110MB download --
@@ -172,6 +172,7 @@ jobs:
           find "$scratch/data" -name '*.xml' -path '*plugin*' -exec cp {} "$dest/" \; 2>/dev/null || true
           find "$scratch/data" -maxdepth 3 \( -name 'jellyfin.db' -o -name 'library.db' \) \
             -exec cp {} "$dest/" \; 2>/dev/null || true
+          (cd "$scratch" && find dates -maxdepth 2 -name '*.log' -exec cp --parents {} "$dest/" \;) 2>/dev/null || true
         else
           echo "no scratch tree at $scratch" > "$dest/NO-SCRATCH.txt"
         fi

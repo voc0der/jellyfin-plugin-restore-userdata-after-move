@@ -115,6 +115,18 @@ public sealed class UserDataDatabase : IDisposable
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Adds one library item that holds nothing but the date it was added.</summary>
+    public void AddItem(Guid id, DateTime? dateCreated)
+    {
+        using var command = _connection.CreateCommand();
+        var required = Columns("BaseItems");
+        command.CommandText = $"INSERT INTO BaseItems (Id, DateCreated, {string.Join(", ", required)}) "
+            + $"VALUES ($id, $created, {string.Join(", ", required.Select(_ => "0"))})";
+        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$created", (object?)dateCreated ?? DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+
     public int RowCount()
     {
         using var command = _connection.CreateCommand();
@@ -123,6 +135,22 @@ public sealed class UserDataDatabase : IDisposable
     }
 
     public void Dispose() => _connection.Dispose();
+
+    /// <summary>The columns of a table that have to be filled in, key aside.</summary>
+    private List<string> Columns(string table)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT name FROM pragma_table_info($table) WHERE \"notnull\" = 1 AND pk = 0";
+        command.Parameters.AddWithValue("$table", table);
+        using var reader = command.ExecuteReader();
+        var names = new List<string>();
+        while (reader.Read())
+        {
+            names.Add(reader.GetString(0));
+        }
+
+        return names;
+    }
 
     private void AddRow(
         Guid itemId,

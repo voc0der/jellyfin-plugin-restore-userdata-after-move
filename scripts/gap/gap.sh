@@ -9,8 +9,8 @@
 # byte it writes inside one scratch directory.
 #
 #   scripts/gap/gap.sh                 every supported server line
-#   scripts/gap/gap.sh 12.0            one line
-#   scripts/gap/gap.sh --keep 12.0     keep the scratch tree for inspection
+#   scripts/gap/gap.sh 12.4            one line
+#   scripts/gap/gap.sh --keep 12.4     keep the scratch tree for inspection
 #
 # Exit status is the result: 0 means every assertion held.
 set -euo pipefail
@@ -34,7 +34,7 @@ PORT_BASE=""
 SERVER_LINES=()
 
 # framework:package-version:tarball-url-path:default-port
-readonly LINE_12="net10.0|12.0.0|stable/v12.0/amd64/jellyfin_12.0-amd64.tar.gz|18098"
+readonly LINE_12="net10.0|12.0.0|stable/v12.4/amd64/jellyfin_12.4-amd64.tar.gz|18098"
 
 # The libraries this harness creates, filled in once the server has assigned
 # them IDs. Everything the plugin is asked to do is scoped to these two.
@@ -52,13 +52,13 @@ while [ $# -gt 0 ]; do
         --scratch) SCRATCH_ROOT="$2"; shift ;;
         --port) PORT_BASE="$2"; shift ;;
         --cache) CACHE="$2"; shift ;;
-        12.0) SERVER_LINES+=("$1") ;;
+        12.4) SERVER_LINES+=("$1") ;;
         -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
     shift
 done
-[ ${#SERVER_LINES[@]} -gt 0 ] || SERVER_LINES=(12.0)
+[ ${#SERVER_LINES[@]} -gt 0 ] || SERVER_LINES=(12.4)
 
 # ---------------------------------------------------------------------------
 # Output
@@ -681,14 +681,31 @@ build_plugin() {
         || { tail -30 "$log" >&2; die "build.sh failed; see $log"; }
 }
 
-install_plugin() {
+plugin_archive() {
     local archive
     archive=$(find "$REPO/artifacts" -maxdepth 1 -name "*jellyfin-$PACKAGE.zip" | head -1)
     [ -n "$archive" ] || die "no plugin archive for jellyfin-$PACKAGE in $REPO/artifacts"
+    printf '%s' "$archive"
+}
+
+install_plugin() {
+    local archive
+    archive=$(plugin_archive)
 
     mkdir -p "$DATA/plugins"
     unzip -qo "$archive" -d "$DATA/plugins" || die "could not unpack $archive"
     info "installed $(basename "$archive")"
+}
+
+# The dates have servers of their own, one for every way a file can move, and
+# the ports after this one. dates.py prints its assertions the way this file does.
+verify_dates() {
+    local log="$SCRATCH/dates.log"
+    stop_server
+    python3 "$REPO/scripts/gap/dates.py" --server "$SERVER_DIR/jellyfin/jellyfin" --plugin "$(plugin_archive)" \
+        --scratch "$SCRATCH/dates" --port $((PORT + 2)) 2>&1 | tee "$log" \
+        || die "the date added did not survive every move; see $log"
+    CHECKS=$((CHECKS + $(grep -c '^   + ' "$log")))
 }
 
 newest_plan() {
@@ -1159,7 +1176,7 @@ run_line() {
     LINE=$1
     local spec
     case "$LINE" in
-        12.0) spec=$LINE_12 ;;
+        12.4) spec=$LINE_12 ;;
         # An unmatched arm used to leave $spec unset and let `set -u` abort on
         # the read below with a message about a variable nobody had heard of.
         # Say what actually went wrong instead.
@@ -1364,7 +1381,8 @@ run_line() {
     # After that assertion, because this one deliberately fails a task.
     verify_empty_selection_refuses
 
-    stop_server
+    step "Moved media keeps its date added"
+    verify_dates
     printf '\n%s%s: all assertions held%s\n' "$C_GREEN$C_BOLD" "$LINE" "$C_OFF"
 }
 

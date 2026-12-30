@@ -11,6 +11,8 @@ This is a historical artifact, kept so the §17 results can be reproduced. It is
 not the plugin being built, and its GUID (`b7e4c1a2-…`) is not the plugin's —
 see the identity table in [DESIGN.md §5](../DESIGN.md#5-plugin-shape-and-dependencies).
 
+The probe behind the date added has its own folder, [`dates/`](dates/).
+
 ## Contents
 
 ```
