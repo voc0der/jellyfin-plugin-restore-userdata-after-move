@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        line: [ '12.0' ]
+        line: [ '12.4' ]
 
     # One line takes around 10-11 minutes on a GitHub runner, build included.
     # The rest is headroom for a slower runner and a cold 110MB download --

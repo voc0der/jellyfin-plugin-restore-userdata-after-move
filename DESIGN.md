@@ -29,7 +29,7 @@ what the table did rather than asserting the run changed nothing.
 
 See [§17](#17-empirical-results) for method and results, [`evidence/`](evidence/)
 for probe source, logs, and row dumps, and [`scripts/gap/`](scripts/gap/) for the
-end-to-end harness that stands up a throwaway Jellyfin 12.0 server and asserts
+end-to-end harness that stands up a throwaway Jellyfin 12.4 server and asserts
 the behaviour above against a real one.
 **Scope:** One-shot recovery of user state that Jellyfin detached after path-based
 item identity changed.  This is recovery only.  Preventing *future* loss is a
@@ -1242,7 +1242,7 @@ optional and does not run only when somebody remembers it.
 
 ### 12.3 Disposable-server integration suite
 
-Run the same black-box scenario on Jellyfin 12.0:
+Run the same black-box scenario on Jellyfin 12.4:
 
 1. Start a clean server with tiny generated movie and episode media plus local
    NFO provider IDs.
@@ -1300,7 +1300,7 @@ Two details of that arrangement are deliberate:
   process stops at the first failed assertion, so a break in one line would
   leave the next unexercised and the report would say nothing about the part
   that might be fine.  Split, all always run, and they finish in the time of the
-  slowest one.  There is one line today, 12.0; the matrix stays so that adding
+  slowest one.  There is one line today, 12.4; the matrix stays so that adding
   the next release is a one-word change.
 - **No concurrency group.**  A group's *pending* slot is where runs get dropped —
   the hazard the shared workflow check (`plugin-ci/check-workflows.py` in

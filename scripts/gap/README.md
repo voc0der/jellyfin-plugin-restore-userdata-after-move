@@ -14,8 +14,8 @@ claims for a write is true of the database. This script finds out.
 
 ```sh
 scripts/gap/gap.sh                    # every supported server line
-scripts/gap/gap.sh 12.0               # one
-scripts/gap/gap.sh --keep 12.0        # keep the scratch tree afterwards
+scripts/gap/gap.sh 12.4               # one
+scripts/gap/gap.sh --keep 12.4        # keep the scratch tree afterwards
 ```
 
 Exit status is the result. Zero means every assertion held.
@@ -99,7 +99,7 @@ anything.
 
 CI runs one job per server line rather than one run covering all of them,
 because this script stops at the first failed assertion and a break in one line
-would otherwise leave the next untested. There is one line today, 12.0. A
+would otherwise leave the next untested. There is one line today, 12.4. A
 failing job uploads the server log, every plan file, the plugin's saved
 configuration and the database as an artifact, which is the same evidence
 `--keep` leaves behind locally.
