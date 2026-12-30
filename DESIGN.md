@@ -1791,11 +1791,14 @@ date back if it is earlier.
 2. **Only for items that are new.** An item counts only if it arrived while the
    plugin was running.
 3. **Movies to movies, episodes to episodes.** At least one provider ID agrees, or
-   the path is the same apart from the extension.  One ID that disagrees rules the
-   match out.  Episodes go by their series' IDs, season and episode number.
+   the file is in the same place: the title's own folder has the same name, and so
+   does everything inside it, apart from the extension.  One ID that disagrees rules
+   the match out.  Episodes go by their series' IDs, season and episode number.
    `TmdbCollection` does not count, since every film in a series of films has it.
-4. **A tie means nothing happens.** If two new items fit one removed title, neither
-   gets the date.  Versions of one title share it.
+4. **A tie means nothing happens.** If two new items fit one removed title equally
+   well, neither gets the date.  An ID counts for more than a place.  With only the
+   place to go by, two removed titles with different dates are a tie as well.
+   Versions of one title share a date.
 5. **A hand edit wins.** Once somebody changes the date of an item, the plugin
    forgets the title.
 6. **Newer first.** An item that has sat through a full scan without a match was
@@ -1820,7 +1823,7 @@ date back if it is earlier.
 | `Dates/DateGuardProvider` | Keeps the date of a replaced file at the start of a refresh |
 | `Dates/DateAddedScanTask` | Passes on the end of a full scan, for rule 6 |
 
-Three things shaped this.  The second was measured before any of it was written,
+Four things shaped this.  The second was measured before any of it was written,
 in [`evidence/dates/`](evidence/dates/):
 
 - With a whole series gone, its episodes are announced with the series as their
@@ -1831,6 +1834,9 @@ in [`evidence/dates/`](evidence/dates/):
   demotion is what the plugin remembers.
 - Moving a file twice in quick succession removes an item that never got its date
   back.  It passes on what it was owed, not the late date it was carrying.
+- Replacing all metadata, which is what brings artwork back after a move, drops the
+  number of an episode that no provider or NFO lists.  Its place in the folder of
+  the show is then all that tells it from the others.
 
 ### 19.4 What goes to disk
 
@@ -1868,6 +1874,7 @@ harness (§12.3), each scenario on a server of its own:
 |---|---|
 | `moves` | A move reported by path is right without a full scan.  A full metadata replacement started the moment the item appears changes nothing.  A date set by hand survives refreshes, a scan and another move |
 | `series` | A whole series keeps every episode's date, whichever side is scanned first, and with the folder above it gone.  No series or season is written to |
+| `unknown` | Films and shows no provider knows, and episodes that lost their numbers, keep their dates there and back again, with all metadata replaced after each move.  Two titles from the same place are not guessed between |
 | `replaced` | A file replaced under the same name, and a better version next to the old one, for three ways of naming the files |
 | `crash` | `kill -9` at three points of a move of 18 titles.  Every date is right after a restart and a scan, and the file is gone |
 | `restart` | A clean restart between the removal and the arrival |
@@ -1885,8 +1892,9 @@ edits, partial scans and restarts and checks every date after each.
   they are kept on disk.  All other dates are safe.
 - **A restart between the scan of the new file and the removal of the old one**
   forgets that the new item is new, unless another date was waiting at the time.
-- **Titles without provider IDs** are matched only if nothing but the extension
-  changes.
+- **Titles without provider IDs, and episodes without a number,** are not recognized
+  once their own folder or file is renamed.  A film without a folder of its own goes
+  by the name of the folder it is in.
 - **Removing a whole library:** Jellyfin can delete its items without announcing
   each one.
 - **An image-only refresh of a file replaced under the same name** skips metadata
@@ -1894,5 +1902,5 @@ edits, partial scans and restarts and checks every date after each.
   content" to the scan date avoids this.
 - **Short delay:** the late date shows until the item's refresh ends, which can take
   minutes in a full scan.
-- **Memory:** about 2 KB for each new item, for 30 days.  Importing 50,000 titles
-  at once takes about 95 MB until then, or until a restart.
+- **Memory:** about 2.5 KB for each new item, for 30 days.  Importing 50,000 titles
+  at once takes about 120 MB until then, or until a restart.

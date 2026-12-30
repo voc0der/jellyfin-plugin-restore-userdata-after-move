@@ -40,7 +40,7 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
 
     // A deleted folder announces the series in it and their episodes in no
     // particular order, and by then an episode can no longer look its series up.
-    private readonly Dictionary<Guid, (DateTime At, IReadOnlyDictionary<string, string> Ids)> _removedSeries = [];
+    private readonly Dictionary<Guid, (DateTime At, string? Path, IReadOnlyDictionary<string, string> Ids)> _removedSeries = [];
     private readonly Dictionary<Guid, List<(DateTime At, TrackedItem Item)>> _held = [];
 
     private readonly List<JournalLine> _changes = [];
@@ -110,7 +110,7 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
     }
 
     /// <summary>An episode left the library, and its series could not be looked up any more.</summary>
-    /// <param name="item">The episode, without provider IDs.</param>
+    /// <param name="item">The episode, without provider IDs or the folder of its series.</param>
     /// <param name="seriesId">The series it belonged to.</param>
     /// <returns>New items whose refresh is already over and that now have a date to get back.</returns>
     public IReadOnlyList<Restoration> EpisodeRemoved(TrackedItem item, Guid seriesId)
@@ -120,7 +120,7 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
             Prune();
             if (_removedSeries.TryGetValue(seriesId, out var series))
             {
-                return Remember(item with { ProviderIds = series.Ids }, null);
+                return Remember(item with { SeriesPath = series.Path, ProviderIds = series.Ids }, null);
             }
 
             if (!_held.TryGetValue(seriesId, out var held))
@@ -135,16 +135,17 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
 
     /// <summary>A series left the library, which names the episodes that left with it.</summary>
     /// <param name="seriesId">The series.</param>
+    /// <param name="path">Its folder.</param>
     /// <param name="providerIds">Its provider IDs.</param>
     /// <returns>New items whose refresh is already over and that now have a date to get back.</returns>
-    public IReadOnlyList<Restoration> SeriesRemoved(Guid seriesId, IReadOnlyDictionary<string, string> providerIds)
+    public IReadOnlyList<Restoration> SeriesRemoved(Guid seriesId, string? path, IReadOnlyDictionary<string, string> providerIds)
     {
         lock (_gate)
         {
             Prune();
-            _removedSeries[seriesId] = (Now, providerIds);
+            _removedSeries[seriesId] = (Now, path, providerIds);
             return _held.Remove(seriesId, out var held)
-                ? [.. held.SelectMany(entry => Remember(entry.Item with { ProviderIds = providerIds }, null))]
+                ? [.. held.SelectMany(entry => Remember(entry.Item with { SeriesPath = path, ProviderIds = providerIds }, null))]
                 : [];
         }
     }
@@ -382,7 +383,8 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
                 item = item with { DateCreated = owed };
             }
 
-            provisional = leaving is { Stale: false, Correction: null };
+            // A date it only had from another such stop is no better than none.
+            provisional = leaving is { Stale: false, Correction: null } or { Stale: false, Source.Provisional: true };
             Finish(leaving);
             Leave(leaving);
         }
@@ -511,18 +513,39 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
 
     /// <summary>Every removed title whose date this item may have, best match first.</summary>
     private Removal[] Choose(Arrival arrival, TrackedItem item, bool claimAsStale)
-        => [.. _removalIndex.Find([.. _matcher.KeysOf(item), GroupKey(item.Group)])
+    {
+        Removal[] fitting = [.. _removalIndex.Find([.. _matcher.KeysOf(item), GroupKey(item.Group)])
             .Where(removal => Matches(removal, item) && IsFor(removal, arrival, item, claimAsStale))
             .OrderBy(removal => removal.Provisional)
+            .ThenByDescending(removal => FitOf(removal, item))
             .ThenByDescending(removal => _matcher.Likeness(removal.Item, item))
             .ThenBy(removal => removal.Item.DateCreated)];
 
-    private bool Matches(Removal removal, TrackedItem item)
-        => removal.ReplacedBy is { } by ? by == item.Group : _matcher.Fits(removal.Item, item);
+        return fitting is [var best, var next, ..] && IsGuess(best, next, item) ? [] : fitting;
+    }
+
+    /// <summary>
+    /// Whether two removed titles have an equal claim to an item, with nothing but
+    /// the names of files and folders to go by. They may well be different titles.
+    /// </summary>
+    private bool IsGuess(Removal best, Removal next, TrackedItem item)
+        => FitOf(best, item) == Fit.Place
+            && FitOf(next, item) == Fit.Place
+            && best.Provisional == next.Provisional
+            && _matcher.Likeness(best.Item, item).End == _matcher.Likeness(next.Item, item).End
+            && !Same(best.Item.DateCreated, next.Item.DateCreated);
+
+    private Fit FitOf(Removal removal, TrackedItem item) => removal.ReplacedBy switch
+    {
+        null => _matcher.Compare(removal.Item, item),
+        { } by => by == item.Group ? Fit.Identity : Fit.None,
+    };
+
+    private bool Matches(Removal removal, TrackedItem item) => FitOf(removal, item) != Fit.None;
 
     /// <summary>
     /// One removed title goes to one new title. Versions of the same title share
-    /// it; two separate new items that both fit are a tie, and nobody gets it.
+    /// it; two separate new items that fit equally well are a tie, and nobody gets it.
     /// </summary>
     private bool IsFor(Removal removal, Arrival arrival, TrackedItem item, bool claimAsStale)
     {
@@ -542,7 +565,7 @@ public sealed class DateKeeper(TimeProvider clock, StringComparison pathComparis
             other is { Refreshed: true, Source: null, Correction: null, Item: { } rival }
             && other.Stale == arrival.Stale
             && rival.Group != item.Group
-            && Matches(removal, rival));
+            && FitOf(removal, rival) >= FitOf(removal, item));
     }
 
     private IEnumerable<string> KeysFor(Removal removal)

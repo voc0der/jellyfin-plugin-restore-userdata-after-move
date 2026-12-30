@@ -144,6 +144,22 @@ public class DateKeeperTests
         Assert.Single(_keeper.Snapshot(), line => line.Op == JournalOp.Removed);
     }
 
+    [Fact]
+    public void TwoStopsOnTheWayDoNotPassOffTheirDateEither()
+    {
+        // Only the folder it stopped in was scanned, so the first file has not been missed yet.
+        Arrive(Movie("/cold/M/M - 2160p.mkv", Late, Matrix));
+        _keeper.Removed(Movie("/cold/M/M - 2160p.mkv", Late, Matrix));
+        var second = Movie("/cold/M/M.mkv", Late.AddHours(1), Matrix);
+        Assert.Equal(Late, Arrive(second));
+        Save(second, Late);
+
+        _keeper.Removed(second with { DateCreated = Late });
+        _keeper.Removed(Movie("/hot/M/M.mkv", Original, Matrix));
+
+        Assert.Equal(Original, Arrive(Movie("/cold/M/M.mp4", Late.AddHours(2), Matrix)));
+    }
+
     // ---- what must not match --------------------------------------------------
 
     [Fact]
@@ -176,7 +192,7 @@ public class DateKeeperTests
         _keeper.Removed(Movie("/m/X/X.mkv", Original, Show));
 
         Assert.Null(Arrive(Episode("/m/X/X.mkv", Late, 1, 1, Show)));
-        Assert.False(new ItemMatcher(StringComparison.Ordinal).Fits(Movie("/x.mkv", Original), Episode("/x.mkv", Late, 1, 1)));
+        Assert.Equal(Fit.None, new ItemMatcher(StringComparison.Ordinal).Compare(Movie("/x.mkv", Original), Episode("/x.mkv", Late, 1, 1)));
     }
 
     [Fact]
@@ -249,7 +265,7 @@ public class DateKeeperTests
 
         if (seriesFirst)
         {
-            Assert.Empty(_keeper.SeriesRemoved(series, Show));
+            Assert.Empty(_keeper.SeriesRemoved(series, "/hot/Drama/Show", Show));
         }
 
         Assert.Empty(_keeper.EpisodeRemoved(one, series));
@@ -257,11 +273,164 @@ public class DateKeeperTests
 
         if (!seriesFirst)
         {
-            Assert.Empty(_keeper.SeriesRemoved(series, Show));
+            Assert.Empty(_keeper.SeriesRemoved(series, "/hot/Drama/Show", Show));
         }
 
         Assert.Equal(Original, Arrive(Episode("/cold/Drama/Show/S01E01.mkv", Late, 1, 1, Show)));
         Assert.Equal(Original.AddDays(7), Arrive(Episode("/cold/Drama/Show/S01E02.mkv", Late, 1, 2, Show)));
+    }
+
+    // ---- titles without provider IDs ------------------------------------------
+
+    [Theory]
+    [InlineData("/hot/movies/Home/Home.avi", "/cold/films/Home/Home.mkv", true)]
+    [InlineData("/hot/movies/Home.mkv", "/cold/movies/Home.mkv", true)]
+    [InlineData("/hot/movies/Home.mkv", "/cold/films/Home.mkv", false)]
+    [InlineData("/hot/movies/Home/Home.mkv", "/cold/movies/Home (2001)/Home.mkv", false)]
+    [InlineData("/hot/movies/Home/Home.mkv", "/cold/movies/Home/Home - 2160p.mkv", false)]
+    [InlineData("/Home.mkv", "/cold/Home.mkv", false)]
+    public void AMovieNoProviderKnowsMatchesOnItsFolderAndFile(string before, string after, bool same)
+    {
+        _keeper.Removed(Movie(before, Original));
+
+        Assert.Equal(same ? Original : null, Arrive(Movie(after, Late)));
+    }
+
+    [Theory]
+    [InlineData("/hot/Home", "/hot/Home/S01/one.avi", "/cold/Home", "/cold/Home/S01/one.mkv", true)]
+    [InlineData("/hot/Home/", "/hot/Home/one.mkv", "/cold/x/Home", "/cold/x/Home/one.mkv", true)]
+    [InlineData("/hot/Home", "/hot/Home/S01/one.mkv", "/cold/Away", "/cold/Away/S01/one.mkv", false)]
+    [InlineData("/hot/Home", "/hot/Home/S01/one.mkv", "/cold/Home", "/cold/Home/S02/one.mkv", false)]
+    [InlineData("/hot/Home", "/hot/Home 2/S01/one.mkv", "/cold/Home", "/cold/Home 2/S01/one.mkv", false)]
+    [InlineData(null, "/hot/Home/S01/one.mkv", "/cold/Home", "/cold/Home/S01/one.mkv", false)]
+    [InlineData("", "/hot/Home/S01/one.mkv", "", "/hot/Home/S01/one.mp4", true)]
+    public void AnEpisodeNoProviderKnowsMatchesOnItsPlaceInTheShow(string? hot, string before, string? cold, string after, bool same)
+    {
+        _keeper.Removed(Episode(before, Original, null, null) with { SeriesPath = hot });
+
+        Assert.Equal(same ? Original : null, Arrive(Episode(after, Late, null, null) with { SeriesPath = cold }));
+    }
+
+    [Theory]
+    [InlineData(1, null, true)]
+    [InlineData(null, null, true)]
+    [InlineData(1, 6, false)]
+    [InlineData(2, null, false)]
+    public void AnEpisodeThatLostItsNumberMatchesOnItsPlaceInTheShow(int? season, int? episode, bool same)
+    {
+        _keeper.Removed(Episode("/hot/Show/S01/S01E05.mkv", Original, season, episode, Show) with { SeriesPath = "/hot/Show" });
+
+        Assert.Equal(same ? Original : null, Arrive(Episode("/cold/Show/S01/S01E05.mkv", Late, 1, 5, Show) with { SeriesPath = "/cold/Show" }));
+    }
+
+    [Fact]
+    public void AnIdOnOneSideOnlyDoesNotRuleOutTheSamePlace()
+    {
+        _keeper.Removed(Movie("/hot/Heat/Heat.mkv", Original));
+
+        Assert.Equal(Original, Arrive(Movie("/cold/Heat/Heat.mkv", Late, Matrix)));
+    }
+
+    [Fact]
+    public void DifferentIdsRuleOutTheSamePlace()
+    {
+        _keeper.Removed(Movie("/hot/Dune/Dune.mkv", Original, new() { ["Tmdb"] = "841" }));
+
+        Assert.Null(Arrive(Movie("/cold/Dune/Dune.mkv", Late, new() { ["Tmdb"] = "438631" })));
+    }
+
+    [Fact]
+    public void PlacesAreComparedTheWayTheHostComparesThem()
+    {
+        var windows = new DateKeeper(_clock, StringComparison.OrdinalIgnoreCase);
+        windows.Removed(Episode(@"D:\Shows\Home\one.mkv", Original, null, null) with { SeriesPath = @"D:\Shows\Home" });
+
+        Assert.Equal(Original, windows.FindOriginalDate(Episode(@"E:\tv\home\One.mkv", Late, null, null) with { SeriesPath = @"e:\TV\home" }, firstRefresh: true));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(100, false)]
+    public void NobodyGuessesBetweenTwoTitlesFromTheSamePlace(int daysApart, bool same)
+    {
+        _keeper.Removed(Movie("/a/movies/Home/Home.mkv", Original));
+        _keeper.Removed(Movie("/b/movies/Home/Home.mkv", Original.AddDays(daysApart)));
+
+        Assert.Equal(same ? Original : null, Arrive(Movie("/c/movies/Home/Home.mkv", Late)));
+    }
+
+    [Fact]
+    public void MoreOfThePathDecidesBetweenTwoTitlesFromTheSamePlace()
+    {
+        _keeper.Removed(Movie("/hot/old/Home/Home.mkv", Original));
+        _keeper.Removed(Movie("/hot/movies/Home/Home.mkv", Original.AddDays(100)));
+
+        Assert.Equal(Original.AddDays(100), Arrive(Movie("/cold/movies/Home/Home.mkv", Late)));
+    }
+
+    [Fact]
+    public void TwoFilesInOneFolderAreVersionsOfOneTitle()
+    {
+        _keeper.Removed(Movie("/m/Home/Home.avi", Original.AddDays(100)));
+        _keeper.Removed(Movie("/m/Home/Home.mp4", Original) with { Id = Guid.NewGuid() });
+
+        Assert.Equal(Original, Arrive(Movie("/m/Home/Home.mkv", Late)));
+    }
+
+    [Fact]
+    public void ADateAlreadyGivenIsKeptWhenASecondTitleFromTheSamePlaceGoes()
+    {
+        var moved = Movie("/c/movies/Home/Home.mkv", Late);
+        _keeper.Removed(Movie("/a/movies/Home/Home.mkv", Original));
+        Assert.Equal(Original, Arrive(moved));
+        Save(moved, Original);
+
+        Assert.All(_keeper.Removed(Movie("/b/movies/Home/Home.mkv", Original.AddDays(-100))), again => Assert.Equal(Original, again.To));
+        Assert.Null(_keeper.FindOriginalDate(moved with { DateCreated = Original }, firstRefresh: false));
+    }
+
+    [Fact]
+    public void AnIdBeatsTheSamePlace()
+    {
+        var identified = Movie("/cold/The Matrix (1999)/The Matrix.mkv", Late, Matrix);
+        var sameName = Movie("/other/Matrix/Matrix.mkv", Late);
+        Arrive(sameName);
+        Arrive(identified);
+
+        var restoration = Assert.Single(_keeper.Removed(Movie("/hot/Matrix/Matrix.mkv", Original, Matrix)));
+        Assert.Equal(identified.Id, restoration.Id);
+    }
+
+    [Fact]
+    public void TheSamePathBeatsTheSamePlace()
+    {
+        var here = Movie("/hot/movies/Home/Home.mkv", Late);
+        Arrive(Movie("/cold/movies/Home/Home.mkv", Late));
+        Arrive(here);
+
+        var restoration = Assert.Single(_keeper.Removed(Movie("/hot/movies/Home/Home.avi", Original)));
+        Assert.Equal(here.Id, restoration.Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EpisodesOfADeletedShowNoProviderKnowsGetItsFolder(bool seriesFirst)
+    {
+        var series = Guid.NewGuid();
+        var old = Episode("/hot/Drama/Home/one.mkv", Original, null, null);
+        if (seriesFirst)
+        {
+            _keeper.SeriesRemoved(series, "/hot/Drama/Home", new Dictionary<string, string>());
+        }
+
+        _keeper.EpisodeRemoved(old, series);
+        if (!seriesFirst)
+        {
+            _keeper.SeriesRemoved(series, "/hot/Drama/Home", new Dictionary<string, string>());
+        }
+
+        Assert.Equal(Original, Arrive(Episode("/cold/Home/one.mkv", Late, null, null) with { SeriesPath = "/cold/Home" }));
     }
 
     // ---- several copies and versions ------------------------------------------
@@ -512,7 +681,7 @@ public class DateKeeperTests
     public void EverythingIsForgottenAfterThirtyDays()
     {
         _keeper.Removed(Movie("/a/M/M.mkv", Original, Matrix));
-        _keeper.SeriesRemoved(Guid.NewGuid(), Show);
+        _keeper.SeriesRemoved(Guid.NewGuid(), "/a/S", Show);
         _keeper.EpisodeRemoved(Episode("/a/S/S01E01.mkv", Original, 1, 1), Guid.NewGuid());
         var bystander = Movie("/x/X.mkv", Late);
         _keeper.Added(bystander);

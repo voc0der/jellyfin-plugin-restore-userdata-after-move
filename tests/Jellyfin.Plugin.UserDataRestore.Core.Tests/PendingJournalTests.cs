@@ -37,6 +37,7 @@ public sealed class PendingJournalTests : IDisposable
             Season = 0,
             Episode = 2,
             VersionOf = Guid.NewGuid(),
+            SeriesPath = "/tv/Ünïcode \"quoted\"",
             IsFolder = true,
         };
         var removed = new JournalLine { Op = JournalOp.Removed, Id = item.Id, At = Moment, Item = item, ReplacedBy = Guid.NewGuid() };

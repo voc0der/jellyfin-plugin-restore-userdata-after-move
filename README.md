@@ -74,7 +74,7 @@ Leave it on a recurring schedule rather than running it once. When a moved item 
 
 If an NFO is added after an item was scanned, use **Refresh metadata** on that item so Jellyfin picks up its provider IDs before the next restore run. A library scan alone may not read the new NFO.
 
-**Also restore date added**, on the same page, works by itself while the server runs, for movies and episodes in every library. It covers changes made from the moment you turn it on; dates that are already lost cannot be recovered. **Only log what would change** shows in the server log what it would do, without doing it. **Keep pending dates on disk** protects a move that is still being scanned against a crash or a power cut.
+**Also restore date added**, on the same page, works by itself while the server runs, for movies and episodes in every library. It covers changes made from the moment you turn it on; dates that are already lost cannot be recovered. A title Jellyfin cannot identify is recognized by its folder and file name, so it keeps its date when it is moved but not when it is renamed. **Only log what would change** shows in the server log what it would do, without doing it. **Keep pending dates on disk** protects a move that is still being scanned against a crash or a power cut.
 
 Each run of the task writes a plan and a per-write ledger to `<jellyfin-data>/plugins/Jellyfin.Plugin.UserDataRestore/plans/`.
 

@@ -145,6 +145,49 @@ public class DateAddedTests
         Assert.Equal(Original, moved.DateCreated);
     }
 
+    /// <summary>
+    /// The same three ways, for an episode that lost its number when all metadata
+    /// was replaced, in a show no provider knows.
+    /// </summary>
+    [Theory]
+    [InlineData("file")]
+    [InlineData("series folder")]
+    [InlineData("folder above")]
+    public async Task AMovedEpisodeNobodyKnowsIsMatchedByItsPlaceInTheShow(string deleted)
+    {
+        using var server = new DateAddedHarness();
+        var series = server.Series("Home Videos");
+        series.ProviderIds.Clear();
+        series.Path = "/hot/Home Videos";
+        var old = server.Episode(series, "/hot", Original);
+        old.IndexNumber = null;
+        switch (deleted)
+        {
+            case "file":
+                server.RaiseRemoved(old, new Season());
+                break;
+            case "series folder":
+                old.SeriesId = Guid.NewGuid();
+                server.RaiseRemoved(old, series);
+                break;
+            default:
+                old.SeriesId = Guid.NewGuid();
+                server.RaiseRemoved(old, new Folder());
+                series.Id = old.SeriesId;
+                server.RaiseRemoved(series);
+                break;
+        }
+
+        var target = server.Series("Home Videos");
+        target.ProviderIds.Clear();
+        target.Path = "/cold/Home Videos";
+        var moved = server.Episode(target, "/cold", Late);
+        server.RaiseAdded(moved);
+
+        Assert.Equal(ItemUpdateType.MetadataImport, await server.RefreshAsync(moved));
+        Assert.Equal(Original, moved.DateCreated);
+    }
+
     [Fact]
     public async Task ABetterVersionTakesTheDateOfTheOneItReplaces()
     {

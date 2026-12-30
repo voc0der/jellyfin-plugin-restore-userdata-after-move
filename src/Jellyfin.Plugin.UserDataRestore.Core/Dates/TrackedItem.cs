@@ -40,6 +40,9 @@ public sealed record TrackedItem
     /// <summary>Gets the episode number of an episode.</summary>
     public int? Episode { get; init; }
 
+    /// <summary>Gets the folder of an episode's series, or null when it is not known.</summary>
+    public string? SeriesPath { get; init; }
+
     /// <summary>Gets the primary version this item is an alternate version of, if it is one.</summary>
     public Guid? VersionOf { get; init; }
 

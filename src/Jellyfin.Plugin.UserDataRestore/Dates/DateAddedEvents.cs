@@ -148,7 +148,7 @@ public sealed class DateAddedEvents : IHostedService
     {
         if (e.Item is Series series)
         {
-            Refresh(_keeper.SeriesRemoved(series.Id, ItemMapper.IdsOf(series)));
+            Refresh(_keeper.SeriesRemoved(series.Id, series.Path, ItemMapper.IdsOf(series)));
             return;
         }
 

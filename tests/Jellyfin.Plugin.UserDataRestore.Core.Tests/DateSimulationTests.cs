@@ -48,6 +48,12 @@ public class DateSimulationTests
 
         public int? Episode { get; init; }
 
+        /// <summary>Gets a value indicating whether a rename leaves something to know the title by.</summary>
+        public bool Renamable { get; init; } = true;
+
+        /// <summary>Gets a value indicating whether replacing all metadata drops the episode number, as Jellyfin does with no provider to give it.</summary>
+        public bool LosesNumber { get; init; }
+
         /// <summary>Gets or sets where the file is now.</summary>
         public required string Path { get; set; }
 
@@ -84,6 +90,22 @@ public class DateSimulationTests
                 });
             }
 
+            // Titles no provider knows, and a known show with episodes that nobody lists.
+            for (var n = 0; n < 6; n++)
+            {
+                var name = n < 2 ? $"Home {n}/Home {n}" : n < 4 ? $"Holiday/Season 01/Day {n}" : $"Known/Season 01/Known S01E0{n}";
+                _titles.Add(new Title
+                {
+                    Name = name,
+                    Kind = n < 2 ? TrackedKind.Movie : TrackedKind.Episode,
+                    Ids = n < 4 ? [] : new() { ["Tvdb"] = "4242" },
+                    Episode = n < 4 ? null : n,
+                    Renamable = false,
+                    LosesNumber = n >= 4,
+                    Path = $"{Roots[n % 4]}/{name}.mkv",
+                });
+            }
+
             Scan(Roots);
         }
 
@@ -94,7 +116,7 @@ public class DateSimulationTests
             switch (_random.Next(10))
             {
                 case < 4:
-                    Move(title, $"{Roots[_random.Next(Roots.Length)]}/{title.Name}{Suffix()}");
+                    Move(title, $"{Roots[_random.Next(Roots.Length)]}/{title.Name}{Suffix(title)}");
                     break;
                 case 4:
                     EditDate(title);
@@ -122,7 +144,7 @@ public class DateSimulationTests
             Check();
         }
 
-        private string Suffix() => _random.Next(4) switch { 0 => ".mp4", 1 => " - 2160p.mkv", _ => ".mkv" };
+        private string Suffix(Title title) => _random.Next(4) switch { 0 => ".mp4", 1 when title.Renamable => " - 2160p.mkv", _ => ".mkv" };
 
         private void Move(Title title, string path)
         {
@@ -183,6 +205,7 @@ public class DateSimulationTests
                         Kind = title.Kind,
                         Path = title.Path,
                         DateCreated = now,
+                        SeriesPath = title.Kind == TrackedKind.Episode ? $"{root}/{title.Name.Split('/')[0]}" : null,
                     };
                     _library[title.Path] = item;
                     _unrefreshed.Add(item.Id);
@@ -216,6 +239,11 @@ public class DateSimulationTests
 
                 item = item with { ProviderIds = title.Ids, Season = title.Episode is null ? null : 1, Episode = title.Episode };
                 var first = _unrefreshed.Remove(item.Id);
+                if (title.LosesNumber && !first && _random.Next(2) == 0)
+                {
+                    item = item with { Episode = null };
+                }
+
                 Save(item with { DateCreated = _keeper.FindOriginalDate(item, first) ?? item.DateCreated }, edited: false);
             }
         }
