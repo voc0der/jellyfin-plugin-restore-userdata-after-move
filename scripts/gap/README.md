@@ -89,7 +89,7 @@ library that was never broken proves nothing.
 
 The last step hands the same server and archive to [`dates.py`](dates.py), which
 proves that moved, renamed and replaced media keeps its date added. It starts a
-disposable server for every scenario, eight in all, and runs them side by side in
+disposable server for every scenario, nine in all, and runs them side by side in
 a little over a minute. It also runs alone, for all scenarios or the ones named:
 
 ```sh

@@ -403,6 +403,62 @@ def series(args, port):
         server.finish()
 
 
+def unknown(args, port):
+    """Titles no provider knows, there and back again, each move followed up the way Coldarr does it."""
+    with Server(args, "unknown", port) as server:
+        films = [video(server.hot / "Home Movie/Home Movie.mp4"), video(server.hot / "Loose Ends.mp4")]
+        holidays = [video(server.hot_shows / f"Holidays/Season 01/Holidays S01E{n:02}.mp4") for n in range(1, 4)]
+        numbered = show(server.hot_shows, "Breaking Bad (2008)", 1396, 3)
+        twins = [video(root / "Twin/Twin.mp4") for root in (server.hot, server.cold)]
+        for number, root in enumerate((server.media / "hot/mixed", server.media / "cold/mixed")):
+            movie(root, f"Filler {number + 2} (2000)", 902 + number)
+        server.setup(RestoreDateAdded=True)
+        dates = {path: f"2017-03-{n + 1:02}T05:06:07" for n, path in enumerate([*films, *holidays, *numbered, *twins])}
+        for path, date in dates.items():
+            server.set_date(path, date)
+        items = server.items()
+        check("no provider knows them", {}, {path.name: ids for path in films + holidays if (ids := items[str(path)]["ProviderIds"])})
+
+        def replace_all(path):
+            server.api("POST", f"/Items/{server.items('Movie,Series')[str(path)]['Id']}/Refresh?metadataRefreshMode=FullRefresh"
+                               "&imageRefreshMode=FullRefresh&replaceAllMetadata=true&replaceAllImages=true")
+
+        def move(old, new):
+            """Copies, deletes, reports both, and replaces all metadata as soon as the title is there."""
+            (shutil.copytree if old.is_dir() else shutil.copy)(old, new)
+            (shutil.rmtree if old.is_dir() else os.remove)(old)
+            server.report(("Deleted", old))
+            server.report(("Created", new))
+            path = new / f"{new.name}.mp4" if new.parent.name == "movies" and new.is_dir() else new
+            wait(f"{new.name} to appear", lambda: str(path) in server.items("Movie,Series"))
+            replace_all(path)
+
+        for title, start, end in (("There", "hot", "cold"), ("And back again", "cold", "hot")):
+            step(title)
+            for name in ("movies/Home Movie", "movies/Loose Ends.mp4", "shows/Holidays", "shows/Breaking Bad (2008)"):
+                move(server.media / start / name, server.media / end / name)
+            here = {path: server.media / end / path.relative_to(server.media / "hot") for path in [*films, *holidays, *numbered]}
+            for path, moved in here.items():
+                server.keeps(path.stem, moved, dates[path])
+            for name in ("Holidays", "Breaking Bad (2008)"):
+                replace_all(server.media / end / "shows" / name)
+            wait("the episodes to lose their numbers",
+                 lambda: not any("IndexNumber" in server.items()[str(here[path])] for path in [*holidays, *numbered]))
+            time.sleep(2)
+            check("no episode has a number any more, and every title its date", {path.stem: (None, dates[path]) for path in here},
+                  {path.stem: (item.get("IndexNumber"), item["DateCreated"][:19]) for path, moved in here.items()
+                   if (item := server.items()[str(moved)])})
+
+        step("Two titles from the same place")
+        for path in twins:
+            shutil.rmtree(path.parent)
+        server.scan()
+        twin = video(server.media / "hot/mixed/Twin/Twin.mp4")
+        server.scan()
+        check("neither date is guessed", True, server.date(twin) > CHOSEN)
+        server.finish()
+
+
 def replaced(args, port):
     with Server(args, "replaced", port) as server:
         heat = movie(server.hot, "Heat (1995)", 949)
@@ -572,7 +628,7 @@ def quiet(args, port):
         check("a scan takes about as long with the plugin", True, other < one * 1.3 + 0.5)
 
 
-SCENARIOS = {f.__name__: f for f in (moves, series, replaced, crash, restart, watching, quiet)}
+SCENARIOS = {f.__name__: f for f in (moves, series, unknown, replaced, crash, restart, watching, quiet)}
 
 
 def main():

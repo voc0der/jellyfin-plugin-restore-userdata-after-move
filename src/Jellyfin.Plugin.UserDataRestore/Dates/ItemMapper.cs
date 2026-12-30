@@ -32,6 +32,7 @@ internal static class ItemMapper
         }
 
         var episode = item as Episode;
+        series ??= episode?.Series;
         return new TrackedItem
         {
             Id = item.Id,
@@ -39,7 +40,8 @@ internal static class ItemMapper
             Path = item.Path,
             IsFolder = video.VideoType is VideoType.Dvd or VideoType.BluRay,
             DateCreated = AsUtc(item.DateCreated),
-            ProviderIds = IdsOf(episode is null ? item : series ?? episode.Series),
+            ProviderIds = IdsOf(episode is null ? item : series),
+            SeriesPath = series?.Path,
             Season = episode?.ParentIndexNumber,
             Episode = episode?.IndexNumber,
             VersionOf = video.PrimaryVersionId,
