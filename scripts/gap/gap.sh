@@ -681,14 +681,31 @@ build_plugin() {
         || { tail -30 "$log" >&2; die "build.sh failed; see $log"; }
 }
 
-install_plugin() {
+plugin_archive() {
     local archive
     archive=$(find "$REPO/artifacts" -maxdepth 1 -name "*jellyfin-$PACKAGE.zip" | head -1)
     [ -n "$archive" ] || die "no plugin archive for jellyfin-$PACKAGE in $REPO/artifacts"
+    printf '%s' "$archive"
+}
+
+install_plugin() {
+    local archive
+    archive=$(plugin_archive)
 
     mkdir -p "$DATA/plugins"
     unzip -qo "$archive" -d "$DATA/plugins" || die "could not unpack $archive"
     info "installed $(basename "$archive")"
+}
+
+# The dates have servers of their own, one for every way a file can move, and
+# the ports after this one. dates.py prints its assertions the way this file does.
+verify_dates() {
+    local log="$SCRATCH/dates.log"
+    stop_server
+    python3 "$REPO/scripts/gap/dates.py" --server "$SERVER_DIR/jellyfin/jellyfin" --plugin "$(plugin_archive)" \
+        --scratch "$SCRATCH/dates" --port $((PORT + 2)) 2>&1 | tee "$log" \
+        || die "the date added did not survive every move; see $log"
+    CHECKS=$((CHECKS + $(grep -c '^   + ' "$log")))
 }
 
 newest_plan() {
@@ -1364,7 +1381,8 @@ run_line() {
     # After that assertion, because this one deliberately fails a task.
     verify_empty_selection_refuses
 
-    stop_server
+    step "Moved media keeps its date added"
+    verify_dates
     printf '\n%s%s: all assertions held%s\n' "$C_GREEN$C_BOLD" "$LINE" "$C_OFF"
 }
 

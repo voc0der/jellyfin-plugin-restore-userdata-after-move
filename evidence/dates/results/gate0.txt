@@ -1,0 +1,46 @@
+1 edited dates in ItemRemoved
+   The Matrix ['2019-03-04T05:06:07']
+   Contact ['2019-04-05T05:06:07']
+   S01E01 ['2018-08-08T08:08:08']
+2 ids at Fetch
+   The Matrix (1999).mp4 {'Tmdb': '603', 'Imdb': 'tt0133093'} None None None date 2026-12-30T20:31:37
+   Contact (1997).mp4 {'Tmdb': '686', 'Imdb': 'tt0118884'} None None None date 2026-12-30T20:31:37
+   Breaking Bad (2008) S01E02.mp4 {} {'Tmdb': '1396', 'Imdb': 'tt0903747'} 1 2 date 2026-12-30T20:31:37
+   Breaking Bad (2008) S01E01.mp4 {} {'Tmdb': '1396', 'Imdb': 'tt0903747'} 1 1 date 2026-12-30T20:31:37
+3 stored after move
+   hooks {'cold/movies/The Matrix (1999)/The Matrix (1999).mp4': ('8eaf91', '2019-03-04T05:06:07Z')}
+   events {'cold/movies/The Matrix (1999)/The Matrix (1999).mp4': ('84dc50', '2026-12-30T20:31:37.5398841Z')}
+   hooks {'cold/movies/Contact (1997)/Contact (1997).mp4': ('fb6410', '2026-12-30T20:31:37.5958872Z')}
+   events {'cold/movies/Contact (1997)/Contact (1997).mp4': ('7e7cfb', '2026-12-30T20:31:37.5958872Z')}
+  and after next scan {'cold/movies/The Matrix (1999)/The Matrix (1999).mp4': ('8eaf91', '2019-03-04T05:06:07Z')}
+  ItemUpdated counts (events-only vs hooks)
+   import                 55 55 same per item
+   edit                   11 11 same per item
+   move                   19 19 same per item
+   after-move             1 1 same per item
+   same-name              1 1 same per item
+   versions-added         13 13 same per item
+   versions-old-deleted   7 7 same per item
+   media-updated          2 2 same per item
+   quiet                  0 0 same per item
+4 same-name
+   item 2026-12-30T20:32:05 stored 2017-07-07T07:07:07 Default
+   after {'hot/movies/Heat (1995)/Heat (1995).mp4': ('fabb0f', '2026-12-30T20:32:05.0536583Z')}
+5 versions
+   versions-added Alien {'hot/movies/Alien (1979)/Alien (1979) - 1080p.mp4': ('91388a', '2015-05-05T05:05:05Z'), 'hot/movies/Alien (1979)/Alien (1979) - 2160p.mp4': ('fa3e74', '2026-12-30T20:32:05.5576951Z')}
+       ItemAdded Alien (1979) - 2160p.mp4 fa3e74 first 2026-12-30T20:32:05 pv -
+       Fetch Alien (1979) - 2160p.mp4 fa3e74 first 2026-12-30T20:32:05 pv -
+   versions-old-deleted Alien {'hot/movies/Alien (1979)/Alien (1979) - 2160p.mp4': ('fa3e74', '2026-12-30T20:32:05.5576951Z')}
+   versions-added Blade Runner {'hot/movies/Blade Runner (1982)/Blade Runner (1982) - 2160p.mp4': ('8169de', '2015-05-05T05:05:05Z'), 'hot/movies/Blade Runner (1982)/Blade Runner (1982) - 1080p.mp4': ('ea592d', '2026-12-30T20:32:05.6417013Z')}
+       Fetch Blade Runner (1982) - 1080p.mp4 ea592d first 2026-12-30T20:32:05 pv 8169de
+   versions-old-deleted Blade Runner {'hot/movies/Blade Runner (1982)/Blade Runner (1982) - 1080p.mp4': ('ea592d', '2026-12-30T20:32:05.6417013Z')}
+       ItemAdded Blade Runner (1982) - 1080p.mp4 ea592d first 2026-12-30T20:32:05 pv -
+       ItemRemoved Blade Runner (1982) - 2160p.mp4 8169de  2015-05-05T05:05:05 pv -
+       Fetch Blade Runner (1982) - 1080p.mp4 ea592d first 2026-12-30T20:32:05 pv -
+   versions-added Casablanca {'hot/movies/Casablanca (1942)/Casablanca (1942).mp4': ('845066', '2015-05-05T05:05:05Z'), 'hot/movies/Casablanca (1942)/Casablanca (1942) - 2160p.mp4': ('b37b31', '2026-12-30T20:32:05.7217071Z')}
+       Fetch Casablanca (1942) - 2160p.mp4 b37b31 first 2026-12-30T20:32:05 pv 845066
+   versions-old-deleted Casablanca {'hot/movies/Casablanca (1942)/Casablanca (1942) - 2160p.mp4': ('b37b31', '2026-12-30T20:32:05.7217071Z')}
+       ItemAdded Casablanca (1942) - 2160p.mp4 b37b31 first 2026-12-30T20:32:05 pv -
+       ItemRemoved Casablanca (1942).mp4 845066  2015-05-05T05:05:05 pv -
+       Fetch Casablanca (1942) - 2160p.mp4 b37b31 first 2026-12-30T20:32:05 pv -
+media-updated Dune [('ItemAdded', '2026-12-30T20:31:37'), ('ItemUpdated', '2026-12-30T20:31:37'), ('PreRefresh', '2026-12-30T20:31:37'), ('Fetch', '2026-12-30T20:31:37'), ('ItemUpdated', '2026-12-30T20:31:37'), ('ItemRemoved', '2016-06-06T06:06:06')]

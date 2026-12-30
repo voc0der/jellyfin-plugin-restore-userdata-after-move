@@ -30,6 +30,8 @@
 
 A Jellyfin plugin that restores watch state lost when media files move. Jellyfin derives an item's ID from its path, so a moved file becomes a new item and the old one's user data is left behind, detached but not deleted. This plugin finds those rows, works out which item each belongs to now, and puts back the played status, play count, resume position, favorite, last played date and rating, per user, for movies and episodes.
 
+It can also keep the original date added when media is moved, renamed, upgraded or replaced, so that "recently added" stays a list of what is new. This is off by default.
+
 <p align="center">
   <img src="docs/images/restore-userdata-settings.png" alt="Restore User Data After Move plugin configuration screen in Jellyfin" width="880" />
 </p>
@@ -64,7 +66,7 @@ Runs the tests and writes the plugin archive to `artifacts/`.
 
 ## Configuration
 
-**Dashboard > Plugins > Restore User Data After Move**: tick the movie and TV libraries you want recovered, and save. Nothing is ticked on a fresh install, and nothing ticked means nothing runs.
+**Dashboard > Plugins > Restore User Data After Move**: tick the movie and TV libraries you want recovered, and save. Nothing is ticked on a fresh install, and nothing ticked means no history is restored.
 
 **Dashboard > Scheduled Tasks > Restore user data after move**: the task ships with no schedule, since it is only useful once your files have finished moving and the library has been rescanned. Add a trigger timed to land after both; daily at 3 AM is a reasonable default. That page also runs it by hand and reports the results.
 
@@ -72,7 +74,9 @@ Leave it on a recurring schedule rather than running it once. When a moved item 
 
 If an NFO is added after an item was scanned, use **Refresh metadata** on that item so Jellyfin picks up its provider IDs before the next restore run. A library scan alone may not read the new NFO.
 
-Each run writes a plan and a per-write ledger to `<jellyfin-data>/plugins/Jellyfin.Plugin.UserDataRestore/plans/`.
+**Also restore date added**, on the same page, works by itself while the server runs, for movies and episodes in every library. It covers changes made from the moment you turn it on; dates that are already lost cannot be recovered. **Only log what would change** shows in the server log what it would do, without doing it. **Keep pending dates on disk** protects a move that is still being scanned against a crash or a power cut.
+
+Each run of the task writes a plan and a per-write ledger to `<jellyfin-data>/plugins/Jellyfin.Plugin.UserDataRestore/plans/`.
 
 ## Documentation
 

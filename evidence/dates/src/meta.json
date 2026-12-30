@@ -1,0 +1,14 @@
+{
+  "guid": "5d1c0c5e-0f0e-4a53-9d3e-6a1c7b1f2d44",
+  "name": "Date Probe",
+  "overview": "Logs the hooks behind keeping the date added.",
+  "description": "Disposable probe. Never install it on a server you care about.",
+  "owner": "voc0der",
+  "category": "General",
+  "version": "1.0.0.0",
+  "targetAbi": "12.4.0.0",
+  "framework": "net10.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "imagePath": ""
+}

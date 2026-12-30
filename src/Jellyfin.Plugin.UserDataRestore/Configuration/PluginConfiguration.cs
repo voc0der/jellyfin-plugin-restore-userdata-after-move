@@ -58,6 +58,26 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool VerboseLogging { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether a movie or episode that is moved,
+    /// renamed or replaced keeps its date added. Applies to every library, and
+    /// needs no scheduled task (DESIGN §19).
+    /// </summary>
+    public bool RestoreDateAdded { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether dates that wait for a new item are
+    /// written to disk as they come up, so that a crash does not lose them. A
+    /// clean shutdown always writes them.
+    /// </summary>
+    public bool KeepPendingDatesOnDisk { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the dates that would be put back
+    /// are only written to the log.
+    /// </summary>
+    public bool DateAddedLogOnly { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether this configuration still carries a scope
     /// setting from a version that had a control for it.
     /// </summary>

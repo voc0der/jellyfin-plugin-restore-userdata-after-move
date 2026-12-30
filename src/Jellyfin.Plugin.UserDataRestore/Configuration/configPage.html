@@ -20,9 +20,44 @@
             <form id="userDataRestoreConfigForm">
                 <div class="verticalSection">
                     <div class="fieldDescription">
-                        Libraries to recover. Nothing ticked means nothing runs.
+                        Libraries to recover. Nothing ticked means no history is restored.
                     </div>
                     <div id="libraryList" style="margin-top:0.8em;"></div>
+                </div>
+
+                <div class="verticalSection" style="margin-top:2em;">
+                    <h3 class="sectionTitle">Date added</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input is="emby-checkbox" type="checkbox" id="restoreDateAdded" />
+                            <span>Also restore date added</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Movies and episodes that are moved, renamed or replaced from now on keep the
+                            date they were first added. Applies to every library, not only the ones
+                            ticked above, and needs no scheduled task.
+                        </div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input is="emby-checkbox" type="checkbox" id="dateAddedLogOnly" />
+                            <span>Only log what would change</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Writes each date that would be put back to the server log and changes nothing.
+                        </div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input is="emby-checkbox" type="checkbox" id="keepPendingDatesOnDisk" />
+                            <span>Keep pending dates on disk</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Protects a move that is still being scanned against a crash or power cut,
+                            at the cost of a small file write while it runs. A normal restart is safe
+                            without this.
+                        </div>
+                    </div>
 
                     <button is="emby-button" type="submit" class="raised button-submit block" style="margin-top:1.5em;">
                         <span>Save</span>
@@ -87,6 +122,9 @@
                     ApiClient.getVirtualFolders()
                 ]).then(function (results) {
                     renderLibraries(results[1] || [], results[0].EligibleLibraryIds || []);
+                    page.querySelector('#restoreDateAdded').checked = results[0].RestoreDateAdded;
+                    page.querySelector('#dateAddedLogOnly').checked = results[0].DateAddedLogOnly;
+                    page.querySelector('#keepPendingDatesOnDisk').checked = results[0].KeepPendingDatesOnDisk;
                     Dashboard.hideLoadingMsg();
                 }, function () {
                     Dashboard.hideLoadingMsg();
@@ -104,6 +142,9 @@
                     config.EligibleLibraryIds = Array.prototype.map.call(
                         page.querySelectorAll('.libraryCheckbox:checked'),
                         function (input) { return input.getAttribute('data-libraryid'); });
+                    config.RestoreDateAdded = page.querySelector('#restoreDateAdded').checked;
+                    config.DateAddedLogOnly = page.querySelector('#dateAddedLogOnly').checked;
+                    config.KeepPendingDatesOnDisk = page.querySelector('#keepPendingDatesOnDisk').checked;
 
                     return ApiClient.updatePluginConfiguration(pluginId, config);
                 }).then(function (result) {

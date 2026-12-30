@@ -85,6 +85,22 @@ library that was never broken proves nothing.
 - A library scan afterwards completes, and the server logs nothing at error
   level once the run begins.
 
+## Dates
+
+The last step hands the same server and archive to [`dates.py`](dates.py), which
+proves that moved, renamed and replaced media keeps its date added. It starts a
+disposable server for every scenario, eight in all, and runs them side by side in
+a little over a minute. It also runs alone, for all scenarios or the ones named:
+
+```sh
+scripts/gap/dates.py --server ~/.cache/jellyfin-gap/srv/12.4/jellyfin/jellyfin \
+  --plugin artifacts/*_jellyfin-12.0.0.zip --scratch /tmp/dates crash moves
+```
+
+What each scenario has to show is listed in
+[DESIGN.md §19.6](../../DESIGN.md#196-proof). With `--scratch`, every server's
+log, database and media stay behind in a folder named after the scenario.
+
 ## Where it runs
 
 Here, and in CI when started by hand from the Actions tab
